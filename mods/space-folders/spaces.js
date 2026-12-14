@@ -959,13 +959,13 @@ export class SpaceList {
     const head = (x) => {
       const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
       const ink = t[colorOf(sectionsOf(w.id).list, x)];
-      // Its name in its color, lined up with the tabs' icons; the grip shows in the margin on hover.
+      // Its name in its color, starting where the color strip down its tabs does; the grip shows in the margin on hover.
       const shown = this.secHover === x.id || this.secMove?.section === x.id;
-      return slid(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left).pr(8).gap(7).items_center().rounded(5)
+      return slid(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left - 12).pr(8).gap(7).items_center().rounded(5)
         .text_size(10.5).font_medium().text_color(ink).cursor_row_resize()
         .on_hover((on, cx) => { const v = on ? x.id : this.secHover === x.id ? null : this.secHover; if (v !== this.secHover) { this.secHover = v; cx.notify(); } })
         // The grip: drag it to move the whole section among the others.
-        .child(div().id(`section-grip-${x.id}`).absolute().left(left - 17).top(2).w(14).h(18).flex().items_center().justify_center().rounded(4)
+        .child(div().id(`section-grip-${x.id}`).absolute().left(left - 29).top(2).w(14).h(18).flex().items_center().justify_center().rounded(4)
           .opacity(shown ? 1 : 0).text_color(t.dim).cursor_grab().hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Drag to move the section")
           .on_mouse_down("left", (e, cx) => {
             cx.stop_propagation();
@@ -990,7 +990,7 @@ export class SpaceList {
         .hover(s => s.bg(t.hover)).cursor_pointer()
         .when(Boolean(d) && !ghost && d.id === c.id, el => el.opacity(0))
         // The section's color strip down the left of its tabs, under its dot.
-        .when(Boolean(strip), el => el.relative().child(div().absolute().top(0).bottom(0).left(left - 12).w(3).bg(strip)))
+        .when(Boolean(strip), el => el.relative().child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(strip)))
         .when(ghost, el => el.bg(t.raised).text_color(t.foreground).shadow_lg().opacity(0.96))
         .on_mouse_down("left", e => {
           this.tabDrag = { id: c.id, space: w.id, startY: e.position.y, rowY: e.bounds?.y ?? 0, dy: 0, moved: false, key, settle: false };
