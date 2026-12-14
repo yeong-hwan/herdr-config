@@ -243,12 +243,12 @@ export class AgentList {
     // Its tab's number in its space (as the spaces list shows it, and Cmd+number goes there).
     const tabId = panes().find(p => p.pane === a.pane)?.tab;
     const n = (spaces().find(w => w.id === a.space)?.tabs ?? []).findIndex(c => c.id === tabId) + 1;
-    const full = byPriority || a.pinned;
-    const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
+    // No space names: a session (tab) is known by its own name.
+    const title = detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     return h_flex().id(`agent-${a.address}`).h(ROW).px(8).gap(7).rounded(7).flex_none().items_center().text_size(12) // as the spaces list's tab rows
       .hover(s => s.bg(t.hover)).cursor_pointer()
-      .tooltip([a.space_name, detail, machine].filter(Boolean).join(" · "))
+      .tooltip([detail, machine].filter(Boolean).join(" · "))
       .on_hover((over, cx) => {
         if (over) this.hovered = a.address;
         else if (this.hovered === a.address) this.hovered = null;
@@ -259,8 +259,7 @@ export class AgentList {
         .child(n > 0 ? String(n) : "")
         .when(members.length > 0 && !forced, icon => icon.on_click(toggle)))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
-        .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.focused ? t.foreground : t.muted).child(title))
-        .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(a.focused ? t.foreground : t.dim).child(`· ${detail}`))))
+        .child(div().min_w(0).max_w(200).truncate().text_color(a.focused ? t.foreground : t.muted).child(title)))
       .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
       .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
         .text_size(11.5).text_color(folded ? t[helperStatus] ?? t.dim : t.dim)

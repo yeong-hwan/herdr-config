@@ -8,8 +8,8 @@ import { Reopen, askClose } from "./reopen.js";
 import { SectionKeeper, SectionMenu, SectionEdit, openSectionEdit, goSection } from "./sections.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 import { FolderMenu, FolderEdit } from "./folder-views.js";
-import { folders, folderOf, newFolder, newSpaceIn, agentShown, filterMachine } from "./folders.js";
-import { MachineFilter, cycleFilter, filterName, openMachineFilter } from "./machine-filter.js";
+import { folders, folderOf, agentShown } from "./folders.js";
+import { MachineFilter, cycleFilter, filterName } from "./machine-filter.js";
 
 export default class SheetSide extends View {
   init(_props, cx) {
@@ -96,15 +96,8 @@ export default class SheetSide extends View {
   // "Spaces", and with the machine filter on, which machine it shows.
   spacesTitle(t) {
     const shown = filterName();
-    return h_flex().gap(6).items_center().child("Spaces")
+    return h_flex().gap(6).items_center().child("Sessions")
       .when(Boolean(shown), el => el.child(div().min_w(0).max_w(130).truncate().text_color(t.accent).child(shown)));
-  }
-
-  // The machine filter's button: a server, in the accent color while it filters.
-  filterButton(t) {
-    const shown = filterName();
-    return this.button(t, "sheet-machine-filter", "server", shown ? `Showing ${shown}` : "Show one machine", openMachineFilter)
-      .when(Boolean(shown), el => el.text_color(t.accent));
   }
 
   // "Agents 12": the window has no status row to count them. Grouped by space, no
@@ -193,16 +186,12 @@ export default class SheetSide extends View {
       .child(this.heading(t, narrow ? "" : this.spacesTitle(t)).mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
         .child(h_flex().gap(2).items_center()
-          .when(!narrow, el => el.child(this.filterButton(t)))
-          // Filtered to a machine, a new folder and a new space go there: its header, with its own
-          // buttons, isn't shown.
-          .when(!narrow, el => el.child(this.button(t, "sheet-new-folder", "folder-plus", "New folder", () => newFolder(filterMachine() ?? null))))
           // A new, empty section in the shown space: drag tabs or its line to fill it.
           .when(!narrow, el => el.child(this.button(t, "sheet-new-section", "layers", "New section", () => {
             const w = spaces().find(x => x.active);
             if (w) openSectionEdit(w.id, null);
           })))
-          .child(this.button(t, "sheet-new-space", "plus", "New space", () => newSpaceIn(filterMachine(), null)))))
+          .child(this.button(t, "sheet-new-session", "plus", "New session", () => run("tab.new", {})))))
       .child(v_flex().id("sheet-spaces").relative().flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {

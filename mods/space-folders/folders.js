@@ -31,22 +31,28 @@ export function hostOf(m) {
   return m.via && /@192\.168\.122\.\d+(\s|$)/.test(t) ? "" : undefined;
 }
 
-// The machine filtered to: undefined when the filter is off, null for this computer, else its name.
+// The spaces list shows only the shown space's machine (the footer's machine button switches it):
+// "" for this computer, a machine's name, or undefined before any space is shown (every machine).
+const current = () => {
+  const s = spaces().find((x) => x.active);
+  return s ? s.machine ?? "" : undefined;
+};
+
 export function filterMachine() {
-  const f = shared(FILTER);
-  return f === null || f === undefined ? undefined : f || null;
+  const f = current();
+  return f === undefined ? undefined : f || null;
 }
 
 // Whether a machine (null: this computer) shows under the filter: the one chosen, and those under it.
 export function machineShown(name) {
-  const f = shared(FILTER);
-  if (f === null || f === undefined) return true;
+  const f = current();
+  if (f === undefined) return true;
   const n = name ?? "";
   return n === f || (shared(HOSTS) ?? {})[n] === f;
 }
 
-// An agent's machine is its address's prefix ("vm-x/t3"); a bare address is this computer's.
-export const agentShown = (a) => machineShown(a.address.includes("/") ? a.address.split("/")[0] : null);
+// The agents list keeps every machine's agents: one needing you elsewhere still shows.
+export const agentShown = (_a) => true;
 const FILE = "~/.config/herdr-space-folders.json";
 const key = (machine) => machine ?? "";
 const all = () => shared("space-folders") ?? {};

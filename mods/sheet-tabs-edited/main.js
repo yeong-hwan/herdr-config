@@ -226,10 +226,21 @@ export default class Tabs extends View {
     const t = theme();
     if (this.menu) return this.renderMenu(t);
     const space = spaces().find(p => p.active);
-    const shown = space?.tabs ?? [];
+    let shown = space?.tabs ?? [];
     // Sections (space-folders' sections.js keeps them in shared "tab-sections" and keeps the
     // tabs grouped by them): a thin line and the section's name before each section's first tab.
-    const sec = (shared("tab-sections") ?? {})[space?.id] ?? { list: [], of: {} };
+    let sec = (shared("tab-sections") ?? {})[space?.id] ?? { list: [], of: {} };
+    // A dropped section, saved: until Herdr's tab order is the new one, the bar keeps drawing the
+    // order it had at the drop (with the tabs' live state), its tabs placed where they will be.
+    // Reordering step by step, with widths not yet measured, would shake it. Caught up, it lets go
+    // in one frame, and the widths snap instead of easing (flipAt).
+    const sk = this.secDrag;
+    if (sk?.saved && sk.snap) {
+      const byId = new Map(shown.map(x => [x.id, x]));
+      if (sk.finalIds && shown.map(x => x.id).join() === sk.finalIds.join()) { this.secDrag = null; this.flipAt = Date.now(); }
+      else if (shown.length === sk.snap.ids.length && sk.snap.ids.every(id => byId.has(id))) { shown = sk.snap.ids.map(id => byId.get(id)); sec = sk.snap.sec; }
+      else { this.secDrag = null; this.flipAt = Date.now(); }
+    }
     const secOf = c => sec.list.some(x => x.id === sec.of[c.id]) ? sec.of[c.id] : null;
     // Its color, as space-folders' sections.js gives it (the same list of theme tokens).
     // A token or "#rrggbb"; space-folders stores one for every section.
@@ -250,7 +261,7 @@ export default class Tabs extends View {
     const inner = k => this.inner.get(shown[k].id) ?? this.widths.get(shown[k].id) ?? 0;
     const sxs = shown.map((x, k) => xs[k] + (this.widths.get(x.id) ?? 0) - inner(k));
     const dw = drag ? inner(drag.from) : 0;
-    const labelW = k => secOf(shown[k]) && (k === 0 || secOf(shown[k - 1]) !== secOf(shown[k])) ? this.dividers.get(shown[k].id) ?? 0 : 0;
+    const labelW = k => secOf(shown[k]) && (k === 0 || secOf(shown[k - 1]) !== secOf(shown[k])) ? (this.dividers.get(shown[k].id) ?? 0) + (k === 0 ? 2 : 8) : 0;
     // Every place the dragged tab could land, with the bar laid out with `open` sections open and
     // without the dragged tab's box.
     const places = (from, open) => {
@@ -274,33 +285,58 @@ export default class Tabs extends View {
       return out;
     };
     const slide = { duration: 170, easing: "ease-out" };
-    // A section dragged by its label: it snaps between the other sections (the tabs in none stay
-    // first), the others slide aside. sx(k) is how far tab k moves for that.
-    if (this.secDrag?.settle && this.secDrag.key !== key) this.secDrag = null;
-    const sdrag = !drag && this.secDrag?.moved && this.secDrag.key === key ? this.secDrag : null;
-    const blocks = []; // [section or null, tab indexes], in bar order
-    shown.forEach((c, k) => { const s = secOf(c); if (blocks.at(-1)?.[0] === s && blocks.length) blocks.at(-1)[1].push(k); else blocks.push([s, [k]]); });
-    const width = b => b[1].reduce((n, k) => n + (this.widths.get(shown[k].id) ?? 0), 0);
-    const arrange = (to) => { // bar order with the dragged section placed `to` among the others
-      const loose = blocks.filter(b => b[0] === null), rest = blocks.filter(b => b[0] !== null && b[0] !== sdrag.id), mine = blocks.find(b => b[0] === sdrag.id);
-      rest.splice(to, 0, mine);
+    // A section dragged by its label: it follows the pointer (clicking into a place within 36px),
+    // the other sections slide aside. Dropped, it glides into place, then the order is saved, and
+    // the bar keeps every tab where it shows until Herdr's tab order has caught up (no jump back).
+    // sx(k) is how far tab k moves.
+    const sd0 = this.secDrag;
+    const order = [], tabsOf = new Map(); // sections by their first tab in the bar (null: in none)
+    shown.forEach((c, k) => { const s = secOf(c); if (!tabsOf.has(s)) { tabsOf.set(s, []); order.push(s); } tabsOf.get(s).push(k); });
+    const sdrag = !drag && sd0?.moved && tabsOf.has(sd0.id) && (sd0.key === key || sd0.settle) ? sd0 : null;
+    if (sd0?.settle && !sdrag) this.secDrag = null;
+    // Each tab's box, worked out as it draws (its label with the gap before it, if its section starts
+    // there, then itself unless its section is folded) from sizes that don't animate. The boxes' own
+    // measured widths (this.widths) can lag behind a fold's width transition, which put a dropped
+    // section tens of pixels off.
+    const openK = shown.findIndex(tab => tab.active), openS = openK >= 0 ? secOf(shown[openK]) : null;
+    const tabW = k => {
+      const c = shown[k], s = secOf(c), starts = s !== null && (k === 0 || secOf(shown[k - 1]) !== s);
+      return (starts ? (this.dividers.get(c.id) ?? 0) + (k === 0 ? 2 : 8) : 0) + (s !== null && s !== openS ? 0 : this.inner.get(c.id) ?? 0);
+    };
+    const xw = []; { let x = 0; for (let k = 0; k < shown.length; k++) { xw.push(x); x += tabW(k); } }
+    const others = order.filter(s => s !== null && s !== sdrag?.id);
+    // A section's label sits 2px in when it is first in the bar, 8px otherwise: placed elsewhere, its
+    // first tab's box is that much wider or narrower, and it is drawn shifted so its label lands right.
+    const firstOf = new Set([...tabsOf].filter(([s]) => s !== null).map(([, ks]) => ks[0]));
+    const gapOf = k => k === 0 ? 2 : 8;
+    const arrange = (to) => { // each tab's x (as it draws now) with the dragged section placed `to` among the others
+      const rest = [...others]; rest.splice(to, 0, sdrag.id);
       const at = new Map(); let x = 0;
-      for (const b of [...loose, ...rest]) { at.set(b[0], x); x += width(b); }
+      for (const s of [...(tabsOf.has(null) ? [null] : []), ...rest]) for (const k of tabsOf.get(s)) {
+        const g = firstOf.has(k) ? (x === 0 ? 2 : 8) - gapOf(k) : 0;
+        at.set(k, x + g); x += tabW(k) + g;
+      }
       return at;
     };
-    let sx = () => 0;
-    if (sdrag && blocks.some(b => b[0] === sdrag.id)) {
-      const others = blocks.filter(b => b[0] !== null && b[0] !== sdrag.id).length;
+    let sx = () => 0, sfollow = 0, sghost = null;
+    if (sdrag) {
+      const first = tabsOf.get(sdrag.id)[0];
       if (!sdrag.settle) {
-        const want = xs[blocks.find(b => b[0] === sdrag.id)[1][0]] + sdrag.dx;
+        const want = xw[first] + sdrag.dx;
         let best = null;
-        for (let to = 0; to <= others; to++) { const x = arrange(to).get(sdrag.id); if (!best || Math.abs(x - want) < Math.abs(best.x - want)) best = { to, x }; }
+        for (let to = 0; to <= others.length; to++) { const x = arrange(to).get(first); if (!best || Math.abs(x - want) < Math.abs(best.x - want)) best = { to, x }; }
         sdrag.to = best.to;
+        // It stays on the pointer (no clicking in: a section is wide, and the pull read as a twitch);
+        // dropped, it glides into its place.
+        sfollow = want - best.x;
       }
-      const at = arrange(sdrag.to), start = new Map();
-      for (const b of blocks) start.set(b[0], xs[b[1][0]]);
-      const blockOf = k => blocks.find(b => b[1].includes(k))[0];
-      sx = k => at.get(blockOf(k)) - start.get(blockOf(k));
+      const at = arrange(sdrag.to);
+      sx = k => at.get(k) - xw[k];
+      // The dragged section floats above the bar as a copy (sghost: where it shows), so it never
+      // passes under the others; its own tabs wait, hidden, where it will land.
+      sghost = { left: at.get(first) + sfollow, ks: tabsOf.get(sdrag.id) };
+      // The tab order it will take, to know when Herdr's has caught up (see the top of render).
+      if (sdrag.settle && !sdrag.finalIds) sdrag.finalIds = [...at].sort((a, b) => a[1] - b[1]).map(([k]) => shown[k].id);
     }
     const active = shown.findIndex(tab => tab.active);
     // Like Chrome's tab groups: the shown tab's section is open, every other section folds to its
@@ -312,7 +348,8 @@ export default class Tabs extends View {
     // while dragging, the dragged tab gives up its box and the landing tab takes a gap as wide.
     const gapAt = i => landing && landing.k === i && landing.k !== drag.from;
     const target = (c, i) => {
-      const own = this.inner.get(c.id), lab = this.dividers.get(c.id);
+      // (A label's width is kept without the gap before it, which depends on where it is.)
+      const own = this.inner.get(c.id), lab = this.dividers.has(c.id) ? this.dividers.get(c.id) + (i === 0 ? 2 : 8) : undefined;
       const starts = secOf(c) && (i === 0 || secOf(shown[i - 1]) !== secOf(c));
       if (own === undefined || (starts && lab === undefined)) return null;
       const gone = drag && i === drag.from && landing && landing.k !== drag.from;
@@ -373,14 +410,15 @@ export default class Tabs extends View {
       if (status === "done") return slot.child(dot.bg(t.done));
       return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
     };
-    const item = (c, i, ghost = false) => {
+    const item = (c, i, ghost = false, copy = false) => {
+      const cid = copy ? `copy-${c.id}` : c.id; // a copy (the dragged section's float) has its own ids
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT - 14).px(squeeze ? 4 : 7).gap(squeeze ? 4 : 7).rounded(7).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${cid}`).h(TAB_HEIGHT - 14).px(squeeze ? 4 : 7).gap(squeeze ? 4 : 7).rounded(7).items_center().flex_none().text_size(12.5)
         // The shown tab: a step lighter than what's around it (the foreground at 12%, so its
         // section's color still shows through), like a card lifted off the bar.
         .when(c.active, el => el.bg(/^#[0-9a-f]{6}$/i.test(t.foreground) ? "#1a181b" : t.selected).shadow_sm().font_medium()
@@ -407,7 +445,7 @@ export default class Tabs extends View {
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(!program?.agent && !squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!program?.agent && !squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
-        .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
+        .when(c.active && !squeeze, el => el.child(div().id(`close-${cid}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("space-folders.close"); }).child(svg("mods/pane/close.svg").size(12))));
       const starts = secOf(c) && (i === 0 || secOf(shown[i - 1]) !== secOf(c));
@@ -426,8 +464,8 @@ export default class Tabs extends View {
       // to ground, and top and bottom. The space before a section (gap) stays outside its ground.
       const gap = i === 0 ? 2 : 8;
       const divider = h_flex().h_full().flex_none().items_center().pl(gap + 4).pr(2)
-        .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.dividers.get(c.id) !== v) { this.dividers.set(c.id, v); cx.notify(); } })
-        .child(h_flex().id(`section-label-${c.id}`).h(TAB_HEIGHT - 14).px(8).rounded(6).items_center().bg(group ?? t.border).text_color(t.background)
+        .when(!copy, el => el.on_size_change((size, cx) => { const v = size.width / settings().zoom - gap; if (this.dividers.get(c.id) !== v) { this.dividers.set(c.id, v); cx.notify(); } }))
+        .child(h_flex().id(`section-label-${cid}`).h(TAB_HEIGHT - 14).px(8).rounded(6).items_center().bg(group ?? t.border).text_color(t.background)
           .cursor_grab().when(lifted, el => el.shadow_lg())
           .on_mouse_down("left", (e, cx) => {
             cx.stop_propagation();
@@ -444,29 +482,33 @@ export default class Tabs extends View {
             return s ? el.child(div().size(8).rounded(4).flex_none().bg(t[s]).border(1.5).border_color(t.background)) : el; }));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_center().flex_none().child(tab);
       // Each tab is a rounded box, centered in the bar; the shown one is filled with the sheet's color.
-      const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().pl(2).pr(ends ? 4 : 2)
+      const slot = h_flex().id(`tab-slot-${cid}`).relative().h_full().items_center().flex_none().pl(2).pr(ends ? 4 : 2)
         .when(Boolean(drag), el => el.left(gapAt(i) && !landing.end ? dw : 0).transition("left", slide))
-        .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } })
+        .when(!copy, el => el.on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } }))
         // Its ghost floats instead while it's dragged.
         .opacity(folded(c) || drag?.id === c.id ? 0 : 1).transition("opacity", drag?.id === c.id ? 1 : 160)
         .child(tab);
       // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
-      return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_center().flex_none()
-        .when(Boolean(sdrag), el => el.left(sx(i)).transition("left", slide).when(sdrag.id === secOf(c), el => el.opacity(0.85)))
+      // A section drag: the others slide aside; the dragged one's own tabs wait, hidden, where it will
+      // land while its copy floats (see sghost), and show there once it has glided in.
+      const mine = Boolean(sdrag) && sdrag.id === secOf(c);
+      return h_flex().id(`tab-wrap-${cid}`).relative().h(TAB_HEIGHT).items_center().flex_none()
+        .when(Boolean(sdrag) && !copy, el => el.left(sx(i)).transition("left", mine ? 1 : slide).when(mine && !sdrag.saved, el => el.opacity(0)))
         // A rename or status dot on this or an earlier tab can push the active one out.
-        .on_size_change((size, cx) => {
+        .when(!copy, el => el.on_size_change((size, cx) => {
           this.widths.set(c.id, size.width / settings().zoom);
           if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
           this.measure(cx);
-        })
+        }))
         // The open section's ground (drawn first, under the rest): a rounded band around its label and
         // tabs, 3px in from the bar's top and bottom, wrapping the shown tab on every side.
         .when(Boolean(ground), el => el.child(div().absolute().top(3).bottom(3).left(starts ? gap : 0).right(0).bg(ground)
           .when(Boolean(starts), el => el.rounded_l(9)).when(ends, el => el.rounded_r(9))))
         .when(Boolean(starts), el => el.child(divider))
         .child(slot)
-        // Folding and opening slide: the tab's width goes to its label's (or nothing) and back.
-        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", dropped ? 1 : { duration: 200, easing: "ease-out" }));
+        // Folding and opening slide: the tab's width goes to its label's (or nothing) and back. Right after
+        // a drop or a section move lands, no transition at all: even a 1ms one draws the old width for a frame.
+        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().when(!copy && !(dropped || Date.now() - (this.flipAt ?? 0) < 400), el => el.transition("width", { duration: 200, easing: "ease-out" })));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
@@ -540,15 +582,23 @@ export default class Tabs extends View {
         if (sd && !sd.settle) {
           if (!sd.moved || sd.to === undefined) { this.secDrag = null; return; }
           sd.settle = true;
-          // Place it among the sections shown here; space-folders then regroups Herdr's tab order.
-          const shownIds = blocks.map(b => b[0]).filter(x => x !== null && x !== sd.id);
+          sd.snap = { ids: shown.map(x => x.id), sec };
+          // Glide into its place first, then save: space-folders then regroups Herdr's tab order.
+          const shownIds = order.filter(x => x !== null && x !== sd.id);
           const list = sec.list.filter(x => x.id !== sd.id), mine = sec.list.find(x => x.id === sd.id);
           const before = shownIds[sd.to];
           const at = before ? list.findIndex(x => x.id === before) : list.findIndex(x => x.id === shownIds.at(-1)) + 1;
           list.splice(at < 0 ? list.length : at, 0, mine);
-          const all = shared("tab-sections") ?? {};
-          setShared("tab-sections", { ...all, [space.id]: { ...sec, list } });
-          cx.timer.after(250, cx => { if (this.secDrag === sd) { this.secDrag = null; cx.notify(); } });
+          const spaceId = space.id;
+          cx.timer.after(slide.duration, cx => {
+            if (this.secDrag !== sd) return;
+            const all = shared("tab-sections") ?? {};
+            sd.saved = true;
+            setShared("tab-sections", { ...all, [spaceId]: { ...(all[spaceId] ?? sec), list } });
+            cx.notify();
+          });
+          // However the regrouping goes, let go after a while.
+          cx.timer.after(1500, cx => { if (this.secDrag === sd) { this.secDrag = null; cx.notify(); } });
           cx.notify();
           return;
         }
@@ -586,7 +636,12 @@ export default class Tabs extends View {
           .when(Boolean(drag), el => el.child(div().absolute().bottom(0)
             // Within 36px of the place it would land, it clicks into it (a quick glide in and out).
             .left(!drag.settle && drag.c && Math.abs(drag.c.x - drag.x0 - drag.dx) <= 36 ? drag.c.x : drag.x0 + drag.dx)
-            .transition("left", drag.settle ? slide : { duration: 70, easing: "ease-out" }).child(item(shown[drag.from], drag.from, true)))))
+            .transition("left", drag.settle ? slide : { duration: 70, easing: "ease-out" }).child(item(shown[drag.from], drag.from, true))))
+          // A dragged section floats over everything: on the pointer, clicked into its place nearby,
+          // gliding in when dropped.
+          .when(Boolean(sghost) && !sdrag?.saved, el => el.child(h_flex().id("section-float").absolute().bottom(0).h(TAB_HEIGHT).items_center()
+            .left(sghost.left).transition("left", sdrag.settle ? slide : { duration: 70, easing: "ease-out" }) // always declared: one added at the drop wouldn't animate
+            .children(sghost.ks.map(k => item(shown[k], k, false, true))))))
         .when(hiddenLeft.length > 0, el => el.child(fade("left")))
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
       .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))

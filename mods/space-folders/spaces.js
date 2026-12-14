@@ -16,7 +16,7 @@ import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, se
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
 import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu, colorOf, inkOf, moveSectionTo } from "./sections.js";
-import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
+import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -259,7 +259,7 @@ export class SpaceList {
       const w = all.find(x => x.id === e.id);
       if (!w || !e.shown) continue;
       const tabs = w.tabs ?? [];
-      if (tabs.length >= TABS_FROM && !this.tabsFolded.has(w.id)) for (const c of tabs) rows.push({ w, c });
+      if (tabs.length) for (const c of tabs) rows.push({ w, c });
       else rows.push({ w, c: null });
     }
     if (!rows.length) return;
@@ -708,8 +708,11 @@ export class SpaceList {
       if (away) return [];
       const tabs = ctx.collapsed ? [] : (r.w.tabs ?? []);
       const row = { ...r, tabs, stale: ctx.stale(r.w), solo: tabs.length === 1 ? soloName(r.w, tabs[0], ctx.ps) : null };
+      // Open, a space has no row of its own: machine, then its sections and sessions (tabs).
+      if (!ctx.collapsed) return this.tabRows({ ...row, folder: null, nested: false, tree: null }, ctx);
       return [ctx.draw(row), ...(this.tabsFolded.has(r.w.id) ? [] : this.tabRows(row, ctx))];
     };
+    if (!ctx.collapsed) return hidden ? [] : rows.flatMap(r => show(r, false));
     const f = folders(machine), ps = panes();
     // A space in a colored folder takes the folder's color; in a grey one or none, the color of the
     // folder its machine is in (color), if any, else its own.
@@ -859,7 +862,7 @@ export class SpaceList {
   // A space's agents' tabs, under its name: the agent's icon, the tab's name and its status, as in
   // the agents list. Click shows the tab (and its space), right-click opens Herdr's menu for it.
   tabRows({ w, tree, folder, nested, tabs, stale, color }, { t, ps }) {
-    if (tabs.length < TABS_FROM) return [];
+    if (!tabs.length) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
     const H = ROW - 2, HH = 22, GAP = 4, PB = 5, slide = { duration: 170, easing: "ease-out" };
@@ -1131,9 +1134,6 @@ export class SpaceList {
             .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
             .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
             .child(repair?.busy ? "Connecting…" : "Connect"))))
-        // A machine in a folder (a throwaway VM) gets no folder-plus: folders in it are rarely worth it.
-        .when(connected && !nested, el => el.child(div().id(`machine-folder-${m ?? "local"}`).flex_none().px(3).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-          .tooltip("New folder").on_click((_e, cx) => { cx.stop_propagation(); newFolder(m); }).child(svg("mods/workspace-chrome/folder-plus.svg").size(12))))
         .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); newSpaceIn(m, null); }).child("+")))
         .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
