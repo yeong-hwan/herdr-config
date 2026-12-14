@@ -862,7 +862,7 @@ export class SpaceList {
     if (tabs.length < TABS_FROM) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
-    const H = ROW - 2, HH = 22, GAP = 0, PB = 0, slide = { duration: 170, easing: "ease-out" };
+    const H = ROW - 2, HH = 22, GAP = 4, PB = 5, slide = { duration: 170, easing: "ease-out" };
     // The tabs by section (sections.js): those in none, then each section under its heading.
     const gs = groups(w);
     const key = tabs.map(x => x.id).join() + "|" + JSON.stringify(sectionsOf(w.id));
