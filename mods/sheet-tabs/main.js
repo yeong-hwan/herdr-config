@@ -342,7 +342,7 @@ export default class Tabs extends View {
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 10).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
@@ -415,8 +415,8 @@ export default class Tabs extends View {
         .child(slot)
         // Folding and opening slide: the tab's width goes to its label's (or nothing) and back.
         .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", { duration: 200, easing: "ease-out" }))
-        // The ground rises a little above the tabs (into the bar's spare top), so it wraps the shown one.
-        .when(Boolean(ground), el => el.h(TAB_HEIGHT + 5).items_end().bg(ground).when(Boolean(starts), el => el.rounded_tl(8)).when(ends, el => el.rounded_tr(8)));
+        // The ground rises a little (3px) above the tabs (into the bar's spare top), so it wraps the shown one.
+        .when(Boolean(ground), el => el.h(TAB_HEIGHT + 3).items_end().bg(ground).when(Boolean(starts), el => el.rounded_tl(8)).when(ends, el => el.rounded_tr(8)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
