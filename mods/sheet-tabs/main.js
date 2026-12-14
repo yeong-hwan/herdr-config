@@ -350,8 +350,9 @@ export default class Tabs extends View {
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
       const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT - 14).px(squeeze ? 4 : 10).gap(squeeze ? 4 : 7).rounded(7).items_center().flex_none().text_size(12.5)
-        // The shown tab: the sheet's color at 55%, so its section's ground shows through a little.
-        .when(c.active, el => el.bg(((sheetColor ?? t.background).match(/^#[0-9a-f]{6}$/i) ? (sheetColor ?? t.background) + "8c" : sheetColor ?? t.background)).font_medium()
+        // The shown tab: a step lighter than what's around it (the foreground at 12%, so its
+        // section's color still shows through), like a card lifted off the bar.
+        .when(c.active, el => el.bg(/^#[0-9a-f]{6}$/i.test(t.foreground) ? t.foreground + "1f" : t.selected).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
         .text_color(ink)

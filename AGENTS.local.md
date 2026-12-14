@@ -34,4 +34,4 @@
 - 2026-12-14: 섹션 색 견본 9개, 무지개 순(빨강 ansi1, 주황 #E8915A, 노랑 ansi3, 라임 #B5C95A, 청록 ansi6, 파랑 ansi4, 보라 ansi5, 분홍 #E07BA8, 청회색 #7D8FB3). 색은 테마 토큰 또는 #hex(sections.js inkOf, sheet-tabs secColor는 t[c] ?? c). 메뉴 폭 268.
 - 2026-12-14: Cmd+Z(layout:main-folders) = space-folders.back → 직전에 보던 탭으로(스페이스 넘어서도). SectionKeeper가 활성 탭 기록(trail 최대 30), back()으로 이동한 경우 떠난 탭은 기록 안 함, 닫힌 탭은 건너뜀.
 - 2026-12-14: 상단 섹션 배경 안 여백 4px 통일(배경 시작~이름표, 이름표~탭, 탭~탭, 마지막 탭~배경, 위아래). 이름표 높이 = 탭 높이(TAB_HEIGHT-14). 배경은 wrapper 첫 자식 absolute div(top/bottom 3), 섹션 앞 간격(gap 2/8)은 배경 밖.
-- 2026-12-14: 상단 활성 탭 배경 = 시트 색 55%(hex 알파 8c)라 섹션 색이 살짝 비침.
+- 2026-12-14: 상단 활성 탭 배경 = 글자색(foreground) 12%(hex 알파 1f): 주변보다 한 단계 밝고 섹션 색이 비침.
