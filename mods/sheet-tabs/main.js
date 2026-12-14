@@ -460,7 +460,7 @@ export default class Tabs extends View {
     };
     const windowIcon = name => svg(`mods/tabs/win-${name}.svg`).size(windows && !compact ? 16 : 14);
     const captionSize = compact ? 20 : windows ? 28 : 22;
-    return h_flex().id("sheet-tab-row").relative().size_full().min_w(0).pl(left).pr(right)
+    return h_flex().id("sheet-tab-row").relative().size_full().min_w(0).pl(left).pr(right).pb(4) // a little air above the sheet
       .on_size_change(({ width }, cx) => {
         if (width === this.rowWidth) return;
         this.rowWidth = width;
