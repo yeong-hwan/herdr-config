@@ -1,5 +1,5 @@
 import { div, image, svg } from "gpui-kit";
-import { h_flex } from "gpui-base";
+import { h_flex, v_flex } from "gpui-base";
 import * as fs from "fs/promises";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window, layoutOptions, appHome } from "herdr";
 import { ROW, MOD, FILLS, agentShown } from "./folders.js";
@@ -240,7 +240,9 @@ export class AgentList {
     };
     const duration = age(now - this.changed[a.address].at);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
-    const pic = appIcon(a.program, 15, t, folderTint(a.space));
+    // Its tab's number in its space (as the spaces list shows it, and Cmd+number goes there).
+    const tabId = panes().find(p => p.pane === a.pane)?.tab;
+    const n = (spaces().find(w => w.id === a.space)?.tabs ?? []).findIndex(c => c.id === tabId) + 1;
     const full = byPriority || a.pinned;
     const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
@@ -254,8 +256,9 @@ export class AgentList {
         cx.notify();
       })
       .on_click(() => run("pane.focus", { pane: a.pane }))
-      .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
-        .when(members.length > 0 && !forced, icon => icon.on_click(toggle))))
+      .child(div().id(`agent-icon-${a.address}`).w(13).flex_none().text_size(11).text_color(a.focused ? t.muted : t.dim)
+        .child(n > 0 ? String(n) : "")
+        .when(members.length > 0 && !forced, icon => icon.on_click(toggle)))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
         .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
         .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
@@ -358,10 +361,13 @@ export class AgentList {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
       const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
-      const header = h_flex().id(`agent-section-${id}`).mt(4).h(ROW - 2).px(8).gap(7).flex_none().items_center().text_size(11.5)
-        .text_color(idle ? t.muted : t[state] ?? t.dim).child(div().font_medium().truncate().child(label))
+      // Like a section in the spaces list: its name in its color, a thin line, and a strip of that
+      // color down the left of its rows.
+      const ink = idle ? t.idle ?? t.dim : t[state] ?? t.dim;
+      const header = h_flex().id(`agent-section-${id}`).mt(6).h(22).pl(6).pr(8).gap(7).flex_none().items_center().text_size(10.5)
+        .text_color(ink).child(div().font_medium().truncate().child(label))
         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))
-        .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
+        .rounded(5).cursor_pointer()
         .on_click((_e, cx) => {
           if (idle) {
             this.idleOpen = !open;
@@ -370,18 +376,21 @@ export class AgentList {
           else this.folded.delete(id);
           cx.notify();
         })
-        .child(div().flex_1())
+        .child(div().flex_1().h(1).bg(t.border))
         .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
         .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
       const choices = helperChoices();
-      return [header, ...(open ? members.flatMap(({ agent: a }) => {
+      const rows = open ? members.flatMap(({ agent: a }) => {
         const kids = helpers.get(a.address);
         const forced = kids.some(k => k.status === "blocked");
         // Until the person chooses, the layout's option decides; a helper that needs you always shows.
         const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
         return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced),
           ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority, a.space)))];
-      }) : [])];
+      }) : [];
+      return [header, ...(rows.length ? [div().relative().pl(12)
+        .child(div().absolute().top(0).bottom(0).left(7).w(2).bg(ink))
+        .child(v_flex().children(rows))] : [])];
     });
   }
 }
