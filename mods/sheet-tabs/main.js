@@ -258,7 +258,14 @@ export default class Tabs extends View {
       for (let k = 0; k < shown.length;) {
         const s = secOf(shown[k]); let j = k; while (j < shown.length && secOf(shown[j]) === s) j++;
         const shows = s === null || open.has(s), rest = [];
-        for (let m = k; m < j; m++) { x += labelW(m); if (m !== from) { rest.push(m); if (shows) { out.push({ sec: s, k: m, end: false, x }); x += inner(m); } } }
+        // Its own place comes first, so where it was wins over "before the next one" at the same x:
+        // dropped back there, nothing moves.
+        for (let m = k; m < j; m++) {
+          x += labelW(m);
+          if (m === from) { if (shows) out.push({ sec: s, k: from, end: false, x }); continue; }
+          rest.push(m);
+          if (shows) { out.push({ sec: s, k: m, end: false, x }); x += inner(m); }
+        }
         if (!rest.length) out.push({ sec: s, k: from, end: false, x });
         else if (shows) out.push({ sec: s, k: rest.at(-1), end: true, x });
         else out.push({ sec: s, k: rest[0], end: false, x });

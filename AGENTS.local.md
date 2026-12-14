@@ -47,3 +47,4 @@
 - 2026-12-14: 드래그 중 원래 탭 상자 opacity 0(이전엔 뒤의 .opacity(folded)가 덮어써서 고스트와 겹쳐 보였음). 놓은 직후 한 번은 폭 transition 1ms(놓인 탭이 0에서 펼쳐지는 와이프 방지).
 - 2026-12-14: 상단 탭 드래그 고스트: 착지 자리(drag.c.x)와 36px 안이면 그 자리에 딸깍 붙음(70ms 글라이드).
 - 2026-12-14: 알림 모드 quiet-toast(shipped toast 복사본, layout root "toast": "quiet-toast"): level success + action 있는 알림(에이전트 완료)은 바로 닫음. 나머지(입력 필요 등)는 그대로. 완료 소리는 settings sounds 그대로.
+- 2026-12-14: 착지 후보에 '제자리'(k=from)를 같은 x의 '다음 탭 앞'보다 먼저 둠: 제자리에 놓으면 아무것도 안 움직임(이전엔 tab.move 무변화 + 갭 되돌림이 즉시라 옆 탭이 스윽 이동).
