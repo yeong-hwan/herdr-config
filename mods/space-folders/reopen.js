@@ -7,6 +7,7 @@
 // its terminal runs (hc gives the terminal's foreground pid; Claude writes the session of each pid
 // to ~/.claude/sessions/<pid>.json). A noted tab no longer listed was closed.
 import { spaces, panes, hc, readTextFile, home, run, openOverlay } from "herdr";
+import { sectionIdOf, sectionsOf, setSection } from "./sections.js";
 
 const EVERY = 5000;
 const KEEP = 20; // closed tabs remembered, newest last
@@ -44,7 +45,7 @@ export class Reopen {
           const lead = mine.find(p => p.program?.agent) ?? mine[0];
           const was = this.known.get(c.id);
           this.known.set(c.id, {
-            space: w.id, index, name: c.named ? c.name : null,
+            space: w.id, index, name: c.named ? c.name : null, section: sectionIdOf(w.id, c.id),
             cwd: lead?.cwd ?? was?.cwd ?? w.folder ?? null,
             session: lead?.app === "claude-code" ? (await sessionOf(lead.terminal)) ?? was?.session ?? null : null,
           });
@@ -73,6 +74,8 @@ export class Reopen {
     const place = () => {
       const made = spaces().find(w => w.id === space)?.tabs?.find(c => !before.has(c.id));
       if (made) {
+        // Back in its section, if that's still there.
+        setSection(space, made.id, sectionsOf(space).list.some(x => x.id === tab.section) ? tab.section : null);
         run("tab.move", { id: made.id, index: tab.index + 1 });
         if (!spaces().find(w => w.id === space)?.active) run("space.select", { id: space });
         run("tab.select", { id: made.id });

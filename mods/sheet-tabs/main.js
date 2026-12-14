@@ -65,6 +65,7 @@ export default class Tabs extends View {
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.shown = [];
     this.widths = new Map();
+    this.inner = new Map(); // each tab's own width, without the section line before it
     this.edges = { left: [], right: [] };
   }
 
@@ -224,7 +225,11 @@ export default class Tabs extends View {
     if (this.menu) return this.renderMenu(t);
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
-    const key = shown.map(x => x.id).join();
+    // Sections (space-folders' sections.js keeps them in shared "tab-sections" and keeps the
+    // tabs grouped by them): a thin line and the section's name before each section's first tab.
+    const sec = (shared("tab-sections") ?? {})[space?.id] ?? { list: [], of: {} };
+    const secOf = c => sec.list.some(x => x.id === sec.of[c.id]) ? sec.of[c.id] : null;
+    const key = shown.map(x => x.id).join() + "|" + JSON.stringify(sec);
     // The move landed (or the tabs changed): the bar's own order now says where everything is.
     if (this.drag?.settle && this.drag.key !== key) this.drag = null;
     const drag = this.drag?.moved && this.drag.key === key ? this.drag : null;
@@ -316,22 +321,31 @@ export default class Tabs extends View {
         .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("space-folders.close"); }).child(svg("mods/pane/close.svg").size(12))));
+      const starts = secOf(c) && (i === 0 || secOf(shown[i - 1]) !== secOf(c));
+      const divider = h_flex().h(TAB_HEIGHT).flex_none().items_center().gap(6).pl(i === 0 ? 2 : 8).pr(6)
+        .when(i > 0, el => el.child(div().w(1).h(16).bg(t.border)))
+        .child(div().text_size(10.5).font_medium().text_color(t.dim).max_w(110).truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? ""));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(c.active && !compact, el => el.px(9).child(tab).child(foot("left").left(0)).child(foot("right").right(0)))
         .when(!c.active || compact, el => el.child(tab));
-      return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
-        // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
-        .when(Boolean(drag), el => el.left(shift(i)).transition("left", slide).when(drag.id === c.id, el => el.opacity(0)))
+      const slot = h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
+        .when(Boolean(drag) && drag.id === c.id, el => el.opacity(0))
         .when(c.active && !compact, el => el.px(9))
+        .on_size_change((size) => { this.inner.set(c.id, size.width / settings().zoom); })
+        .child(tab)
+        .when(c.active && !compact, el => el.child(foot("left").left(0)))
+        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+      // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
+      return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
+        .when(Boolean(drag), el => el.left(shift(i)).transition("left", slide))
         // A rename or status dot on this or an earlier tab can push the active one out.
         .on_size_change((size, cx) => {
           this.widths.set(c.id, size.width / settings().zoom);
           if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
           this.measure(cx);
         })
-        .child(tab)
-        .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .when(Boolean(starts), el => el.child(divider))
+        .child(slot);
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
@@ -402,7 +416,15 @@ export default class Tabs extends View {
         d.settle = true;
         const w = this.widths.get(d.id) ?? 0;
         d.dx = d.at > d.from ? xs[d.at] + (this.widths.get(shown[d.at].id) ?? 0) - w - xs[d.from] : d.at < d.from ? xs[d.at] - xs[d.from] : 0;
-        if (d.at !== d.from) run("tab.move", { id: d.id, index: d.at + 1 });
+        if (d.at !== d.from) {
+          // It joins the section of the tab whose place it took.
+          const to = secOf(shown[d.at]);
+          if (to !== secOf(shown[d.from])) {
+            const all = shared("tab-sections") ?? {};
+            setShared("tab-sections", { ...all, [space.id]: { ...sec, of: { ...sec.of, [d.id]: to } } });
+          }
+          run("tab.move", { id: d.id, index: d.at + 1 });
+        }
         cx.timer.after(200, cx => { if (this.drag === d) { this.drag = null; cx.notify(); } });
         cx.notify();
       })
@@ -418,7 +440,7 @@ export default class Tabs extends View {
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
           .children(shown.map((c, i) => item(c, i)))
           .when(Boolean(drag), el => el.child(div().absolute().bottom(0)
-            .left(xs[drag.from] + drag.dx)
+            .left(xs[drag.from] + drag.dx + (this.widths.get(drag.id) ?? 0) - (this.inner.get(drag.id) ?? this.widths.get(drag.id) ?? 0))
             .transition("left", drag.settle ? slide : 1).child(item(shown[drag.from], drag.from, true)))))
         .when(hiddenLeft.length > 0, el => el.child(fade("left")))
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))

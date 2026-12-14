@@ -5,6 +5,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { Reopen, askClose } from "./reopen.js";
+import { SectionKeeper, SectionTabMenu, SectionMenu, SectionEdit } from "./sections.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 import { FolderMenu, FolderEdit } from "./folder-views.js";
 import { folders, folderOf, newFolder, newSpaceIn, agentShown, filterMachine } from "./folders.js";
@@ -18,6 +19,9 @@ export default class SheetSide extends View {
     if (options?.edit) { this.menu = new FolderEdit(options, cx); return; }
     if (options?.filterMenu) { this.menu = new MachineFilter(options, cx); return; }
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
+    if (options?.sectionTabMenu) { this.menu = new SectionTabMenu(options, cx); return; }
+    if (options?.sectionMenu) { this.menu = new SectionMenu(options, cx); return; }
+    if (options?.sectionEdit) { this.menu = new SectionEdit(options, cx); return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
     if (this.part === "spaces") {
@@ -26,6 +30,7 @@ export default class SheetSide extends View {
       // "space-folders.next" and ".prev" in keys.json: the next space down the list as it shows,
       // where Herdr's own space.next goes by its own order, which folders don't change.
       if (persist) this.reopen = new Reopen(cx);
+      if (persist) this.sections = new SectionKeeper();
       if (persist) cx.spawn(async (cx) => {
         for (;;) {
           const c = String(await nextCommand()).split(".").pop();
@@ -150,6 +155,7 @@ export default class SheetSide extends View {
   spaceList(t, narrow, mac, width) {
     const searchRow = mac && !narrow && !window()?.fullscreen;
     const allSpaces = spaces();
+    this.sections?.keep();
     this.spaces.tabGhost = null;
     const spaceRows = this.spaces.rows(t, narrow, allSpaces);
     const ghost = this.spaces.tabGhost;

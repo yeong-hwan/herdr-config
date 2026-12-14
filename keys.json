@@ -73,8 +73,8 @@
     "cmd-backspace": "send:\u0015"
   },
   "layout:main-folders": {
-    "cmd-alt-left": "tab.prev",
-    "cmd-alt-right": "tab.next",
+    "cmd-alt-left": "space-folders.tabprev",
+    "cmd-alt-right": "space-folders.tabnext",
     "cmd-alt-up": "space-folders.tabprev",
     "cmd-alt-down": "space-folders.tabnext",
     "cmd-shift-t": "space-folders.reopen",

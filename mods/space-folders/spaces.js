@@ -15,6 +15,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, settings } from "herdr";
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
+import { groups, sectionsOf, sectionIdOf, setSection, openTabMenu, openSectionMenu } from "./sections.js";
 import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -750,27 +751,27 @@ export class SpaceList {
     return (w.tabs ?? []).filter(c => ps.some(p => p.tab === c.id && p.program?.agent));
   }
 
-  // The pointer moved with a tab pressed: past a few px, it's dragged and lands by row.
+  // The pointer moved with a tab pressed: past a few px, it's dragged (tabRows works out where it lands).
   dragTab(e, cx) {
     const d = this.tabDrag;
     if (!d || d.settle) return;
-    const n = (spaces().find(w => w.id === d.space)?.tabs ?? []).length, H = ROW - 2;
     const dy = (e.position.y - d.startY) / settings().zoom;
     if (!d.moved && Math.abs(dy) < 4) return;
     d.moved = true;
-    d.dy = Math.max(-d.from * H, Math.min((n - 1 - d.from) * H, dy));
-    d.at = Math.max(0, Math.min(n - 1, Math.round(d.from + d.dy / H)));
+    d.dy = dy;
     cx.notify();
   }
 
-  // Released: it glides into its place, then the list's new order takes over.
+  // Released: it glides into its place, into its section, then the list's new order takes over.
   dropTab(cx) {
     const d = this.tabDrag;
     if (!d || d.settle) return;
-    if (!d.moved) { this.tabDrag = null; return; }
+    if (!d.moved || !d.target) { this.tabDrag = null; return; }
     d.settle = true;
-    d.dy = (d.at - d.from) * (ROW - 2);
-    if (d.at !== d.from) run("tab.move", { id: d.id, index: d.at + 1 });
+    d.dy = d.landY;
+    const was = (spaces().find(w => w.id === d.space)?.tabs ?? []).findIndex(x => x.id === d.id);
+    if (sectionIdOf(d.space, d.id) !== d.section) setSection(d.space, d.id, d.section);
+    if (d.index !== was) run("tab.move", { id: d.id, index: d.index + 1 });
     cx.timer.after(200, cx => { if (this.tabDrag === d) { this.tabDrag = null; cx.notify(); } });
     cx.notify();
   }
@@ -816,31 +817,75 @@ export class SpaceList {
     if (tabs.length < TABS_FROM) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
-    const key = tabs.map(x => x.id).join();
+    const H = ROW - 2, HH = 22, slide = { duration: 170, easing: "ease-out" };
+    // The tabs by section (sections.js): those in none, then each section under its heading.
+    const gs = groups(w);
+    const key = tabs.map(x => x.id).join() + "|" + JSON.stringify(sectionsOf(w.id));
     if (this.tabDrag?.space === w.id && this.tabDrag.settle && this.tabDrag.key !== key) this.tabDrag = null;
     const d = this.tabDrag?.space === w.id && this.tabDrag.moved && this.tabDrag.key === key ? this.tabDrag : null;
-    const H = ROW - 2, slide = { duration: 170, easing: "ease-out" };
-    // How far a tab slides to make room for the dragged one at d.at.
-    const shift = k => !d || k === d.from ? 0
-      : d.at > d.from && k > d.from && k <= d.at ? -H
-      : d.at < d.from && k >= d.at && k < d.from ? H : 0;
-    const row = (c, k, ghost) => {
+    // Where each heading and tab sits (from the first), and while one is dragged, where it would
+    // sit with the dragged tab placed at its target: the difference is how far it slides.
+    const layout = (gsx) => {
+      const at = new Map(); let y = 0;
+      for (const g of gsx) {
+        if (g.section) { at.set(`h:${g.section.id}`, y); y += HH; }
+        for (const c of g.tabs) { at.set(c.id, y); y += H; }
+      }
+      return at;
+    };
+    const natural = layout(gs);
+    let offset = () => 0;
+    if (d) {
+      const dragged = tabs.find(c => c.id === d.id);
+      const compact = gs.map(g => ({ ...g, tabs: g.tabs.filter(c => c.id !== d.id) }));
+      // The places it could go: before each tab of each section, or at a section's end.
+      if (!d.settle) {
+        const ghost = (natural.get(d.id) ?? 0) + d.dy;
+        let y = 0, best = null;
+        compact.forEach((g, gi) => {
+          if (g.section) y += HH;
+          for (let p = 0; p <= g.tabs.length; p++) {
+            if (!best || Math.abs(y - ghost) < Math.abs(best.y - ghost)) best = { gi, p, y };
+            if (p < g.tabs.length) y += H;
+          }
+        });
+        d.target = best;
+      }
+      const placed = compact.map((g, gi) => {
+        if (gi !== d.target.gi) return g;
+        const list = [...g.tabs];
+        list.splice(d.target.p, 0, dragged);
+        return { ...g, tabs: list };
+      });
+      d.section = placed[d.target.gi].section?.id ?? null;
+      d.index = placed.flatMap(g => g.tabs).indexOf(dragged);
+      d.landY = d.target.y - (natural.get(d.id) ?? 0);
+      const preview = layout(placed);
+      offset = k => (preview.get(k) ?? 0) - (natural.get(k) ?? 0);
+    }
+    const slid = (el, k) => d ? el.relative().top(offset(k)).transition("top", slide) : el;
+    const head = (x) => slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left).pr(8).gap(7).items_center()
+      .text_size(10.5).font_medium().text_color(t.dim)
+      .on_mouse_down("right", () => openSectionMenu(w.id, x.id))
+      .child(div().flex_none().max_w(160).truncate().child(x.name))
+      .child(div().flex_1().h(1).bg(t.border)), `h:${x.id}`);
+    const row = (c, ghost) => {
       const lead = ps.find(p => p.tab === c.id && p.program?.agent) ?? ps.find(p => p.tab === c.id);
       const program = lead?.program, on = w.active && c.active;
       const ink = on ? t.foreground : stale ? staleInk(t) : t.muted;
-      return h_flex().id(ghost ? "space-tab-ghost" : `space-tab-${c.id}`).h(ROW - 2).flex_none().pl(left).pr(8).gap(7).items_center().rounded(7)
+      const el = h_flex().id(ghost ? "space-tab-ghost" : `space-tab-${c.id}`).h(H).flex_none().pl(left).pr(8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(ink).when(on, el => el.font_medium())
         .hover(s => s.bg(t.hover)).cursor_pointer()
-        .when(Boolean(d) && !ghost, el => el.relative().top(shift(k)).transition("top", slide).when(d.id === c.id, el => el.opacity(0)))
+        .when(Boolean(d) && !ghost && d.id === c.id, el => el.opacity(0))
         .when(ghost, el => el.bg(t.raised).text_color(t.foreground).shadow_lg().opacity(0.96))
         .on_mouse_down("left", e => {
-          this.tabDrag = { id: c.id, space: w.id, from: k, at: k, startY: e.position.y, rowY: e.bounds?.y ?? 0, dy: 0, moved: false, key, settle: false };
+          this.tabDrag = { id: c.id, space: w.id, startY: e.position.y, rowY: e.bounds?.y ?? 0, dy: 0, moved: false, key, settle: false };
         })
         .on_click(() => {
           if (!w.active) run("space.select", { id: w.id });
           if (!c.active || !w.active) run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: w.id } } }))
+        .on_mouse_down("right", () => openTabMenu(w.id, c.id))
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(on ? 1 : stale ? 0.3 : 0.6)
           // In a colored folder, a one-color icon in the folder's color (Claude's, in yellow).
           .child(color && program.icon.endsWith(".svg") ? svg(program.icon).size(13).text_color(markFill(t, color))
@@ -848,14 +893,15 @@ export class SpaceList {
         .child(div().flex_1().min_w(0).truncate().child(tabLabel(c, lead)))
         // The agents list's mark: a ring when idle, a spinner while working, a dot when done, ! when it needs you.
         .child(mark(t, asShown(c.status, stale), true));
+      return ghost ? el : slid(el, c.id);
     };
     // The dragged one, over the list (drawn last, so above every row): where it was, plus how far it went.
     if (d) {
-      const z = settings().zoom, c = tabs[d.from];
+      const z = settings().zoom, c = tabs.find(x => x.id === d.id);
       this.tabGhost = div().absolute().left(8).right(8).top((d.rowY - d.listY) / z + d.scrollY + d.dy)
-        .transition("top", d.settle ? slide : 1).child(row(c, d.from, true));
+        .transition("top", d.settle ? slide : 1).child(row(c, true));
     }
-    return tabs.map((c, k) => row(c, k, false));
+    return gs.flatMap(g => [...(g.section ? [head(g.section)] : []), ...g.tabs.map(c => row(c, false))]);
   }
 
   // A folder's row, as tall as a space's: its mark, name, its agents' marks when folded, a + and a
