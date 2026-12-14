@@ -577,8 +577,9 @@ export default class Tabs extends View {
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
           .children(shown.map((c, i) => item(c, i)))
           .when(Boolean(drag), el => el.child(div().absolute().bottom(0)
-            .left(drag.x0 + drag.dx)
-            .transition("left", drag.settle ? slide : 1).child(item(shown[drag.from], drag.from, true)))))
+            // Within 20px of the place it would land, it clicks into it (a quick glide in and out).
+            .left(!drag.settle && drag.c && Math.abs(drag.c.x - drag.x0 - drag.dx) <= 20 ? drag.c.x : drag.x0 + drag.dx)
+            .transition("left", drag.settle ? slide : { duration: 70, easing: "ease-out" }).child(item(shown[drag.from], drag.from, true)))))
         .when(hiddenLeft.length > 0, el => el.child(fade("left")))
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
       .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
