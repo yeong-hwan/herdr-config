@@ -36,6 +36,8 @@ export default class SheetSide extends View {
           if (c === "next" || c === "prev") this.spaces.step(c === "next" ? 1 : -1);
           else if (c === "reopen") this.reopen.reopen();
           else if (c === "back") this.sections?.back();
+          // Cmd+n: the shown space's n-th tab; a number with no tab does nothing (no error toast).
+          else if (/^tab\d$/.test(c)) { const tb = spaces().find(x => x.active)?.tabs?.[Number(c.slice(3)) - 1]; if (tb) run("tab.select", { id: tb.id }); }
           else if (/^section\d$/.test(c)) goSection(Number(c.slice(7)));
           // Cmd+N: a new section in the shown space; it's made only once it's given a name.
           else if (c === "newsection") { const w = spaces().find(x => x.active); if (w) openSectionEdit(w.id, null); }

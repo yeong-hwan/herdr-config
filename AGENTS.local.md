@@ -35,3 +35,4 @@
 - 2026-12-14: Cmd+Z(layout:main-folders) = space-folders.back → 직전에 보던 탭으로(스페이스 넘어서도). SectionKeeper가 활성 탭 기록(trail 최대 30), back()으로 이동한 경우 떠난 탭은 기록 안 함, 닫힌 탭은 건너뜀.
 - 2026-12-14: 상단 섹션 배경 안 여백 4px 통일(배경 시작~이름표, 이름표~탭, 탭~탭, 마지막 탭~배경, 위아래). 이름표 높이 = 탭 높이(TAB_HEIGHT-14). 배경은 wrapper 첫 자식 absolute div(top/bottom 3), 섹션 앞 간격(gap 2/8)은 배경 밖.
 - 2026-12-14: 상단 활성 탭 배경 = 글자색(foreground) 12%(hex 알파 1f): 주변보다 한 단계 밝고 섹션 색이 비침.
+- 2026-12-14: Cmd+1~9(layout:main-folders) = space-folders.tabN: 현재 스페이스의 N번째 탭이 있을 때만 tab.select(없으면 조용히 무시, 오류 알림 없음).
