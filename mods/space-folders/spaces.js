@@ -1000,13 +1000,14 @@ export class SpaceList {
           if (!c.active || !w.active) run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: w.id } } }))
-        .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(on ? 1 : stale ? 0.3 : 0.6)
-          // In a colored folder, a one-color icon in the folder's color (Claude's, in yellow).
-          .child(color && program.icon.endsWith(".svg") ? svg(program.icon).size(13).text_color(markFill(t, color))
-            : program.tint ? svg(program.icon).size(13).text_color(ink) : image(program.icon).size(13))))
+        // Its number in the space (Cmd+number goes there), where the program's icon was.
+        .child(div().w(13).flex_none().text_size(11).text_color(on ? t.muted : t.dim).child(String(w.tabs.indexOf(c) + 1)))
         .child(div().flex_1().min_w(0).truncate().child(tabLabel(c, lead)))
-        // The agents list's mark: a ring when idle, a spinner while working, a dot when done, ! when it needs you.
-        .child(mark(t, asShown(c.status, stale), true));
+        // On the right: an agent's mark (a ring when idle, a spinner while working, a dot when done,
+        // ! when it needs you); any other program shows its icon there instead.
+        .when(!program?.agent && Boolean(program?.icon), el => el.child(div().flex_none().opacity(on ? 1 : stale ? 0.3 : 0.6)
+          .child(program.tint || program.icon.endsWith(".svg") ? svg(program.icon).size(13).text_color(ink) : image(program.icon).size(13))))
+        .when(Boolean(program?.agent) || !program?.icon, el => el.child(mark(t, asShown(c.status, stale), true)));
       // A whole section moving slides as one block (below), not row by row.
       return ghost || (inBlock && sm) ? el : slid(el, c.id);
     };
