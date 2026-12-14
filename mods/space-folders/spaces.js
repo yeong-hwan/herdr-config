@@ -15,7 +15,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, settings } from "herdr";
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
-import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu, colorOf } from "./sections.js";
+import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu, colorOf, moveSectionTo } from "./sections.js";
 import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -196,6 +196,7 @@ export class SpaceList {
     // space's other tabs slide aside; released, it glides into place.
     this.tabDrag = null;
     this.tabGhost = null;
+    this.secMove = null; // a whole section being moved by its grip: { space, section, startY, dy, moved, key, settle, to }
     this.secDrag = null; // a section heading being dragged: { space, section, startY, dy, moved, key, settle, b, above, below, prev }
     // The space in front at the last look and the folder it showed in, so a space made from there
     // (a key, the palette) can join it (see join).
@@ -774,6 +775,27 @@ export class SpaceList {
     cx.notify();
   }
 
+  // A section's grip pressed and moved: tabRows snaps the section between the others.
+  dragSectionMove(e, cx) {
+    const d = this.secMove;
+    if (!d || d.settle) return;
+    const dy = (e.position.y - d.startY) / settings().zoom;
+    if (!d.moved && Math.abs(dy) < 4) return;
+    d.moved = true;
+    d.dy = dy;
+    cx.notify();
+  }
+
+  dropSectionMove(cx) {
+    const d = this.secMove;
+    if (!d || d.settle) return;
+    if (!d.moved || d.to === undefined) { this.secMove = null; return; }
+    d.settle = true;
+    moveSectionTo(d.space, d.section, d.to);
+    cx.timer.after(250, cx => { if (this.secMove === d) { this.secMove = null; cx.notify(); } });
+    cx.notify();
+  }
+
   // Released: the tabs above the line go to the section before it, those below to this one.
   dropSection(cx) {
     const d = this.secDrag;
@@ -910,7 +932,29 @@ export class SpaceList {
       const preview = layout(split(sd.b));
       offset = k => (preview.get(k) ?? 0) - (natural.get(k) ?? 0);
     }
-    const slid = (el, k) => d || sd ? el.relative().top(offset(k)).transition("top", slide) : el;
+    // A whole section dragged by its grip: it snaps between the other sections, which slide aside.
+    const sm = !d && !sd && this.secMove?.space === w.id && this.secMove.key === key && this.secMove.moved ? this.secMove : null;
+    if (this.secMove?.space === w.id && this.secMove.settle && this.secMove.key !== key) this.secMove = null;
+    if (sm) {
+      const rest = gs.filter(g => g.section?.id !== sm.section), mine = gs.find(g => g.section?.id === sm.section);
+      const put = p => { const out = [...rest]; out.splice(p + 1, 0, mine); return out; }; // after the tabs in none
+      if (!sm.settle && mine) {
+        const want = (natural.get(`h:${sm.section}`) ?? 0) + sm.dy;
+        let best = null;
+        for (let p = 0; p < gs.length - 1; p++) {
+          const y = layout(put(p)).get(`h:${sm.section}`);
+          if (!best || Math.abs(y - want) < Math.abs(best.y - want)) best = { p, y };
+        }
+        sm.to = best.p;
+      }
+      if (mine) {
+        const preview = layout(put(sm.to));
+        offset = k => (preview.get(k) ?? 0) - (natural.get(k) ?? 0);
+      }
+    }
+    const moving = sm ? new Set([`h:${sm.section}`, ...(gs.find(g => g.section?.id === sm.section)?.tabs ?? []).map(c => c.id)]) : null;
+    const slid = (el, k) => d || sd || sm ? el.relative().top(offset(k)).transition("top", slide)
+      .when(Boolean(moving?.has(k)), el => el.bg(t.hover).rounded(5)) : el;
     // A heading: its name and a thin line. Drag it up or down to move the line; right-click for its menu.
     const head = (x) => {
       const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
@@ -919,6 +963,14 @@ export class SpaceList {
       return slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left - 15).pr(8).pt(6).gap(7).items_center().rounded(5)
         .text_size(11).font_semibold().text_color(ink).cursor_row_resize()
         .hover(s => s.opacity(0.85))
+        // The grip: drag it to move the whole section among the others.
+        .child(div().id(`section-grip-${x.id}`).w(14).h(18).ml(-16).mr(2).flex_none().flex().items_center().justify_center().rounded(4)
+          .text_color(t.dim).cursor_grab().hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Drag to move the section")
+          .on_mouse_down("left", (e, cx) => {
+            cx.stop_propagation();
+            this.secMove = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };
+          })
+          .child(svg("mods/space-folders/grip.svg").size(12)))
         .child(div().size(9).flex_none().rounded(5).bg(ink))
         .on_mouse_down("left", e => {
           this.secDrag = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };

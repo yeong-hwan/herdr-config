@@ -19,3 +19,4 @@
 - 2026-12-14: 섹션 수정. 탭 우클릭은 원래 Herdr 메뉴로 복구(섹션 메뉴 제거). 새 섹션 = Spaces 제목줄의 layers 아이콘 버튼(빈 섹션 생성). 섹션 제목(구분선)을 위아래로 끌면 탭 사이로 경계가 스냅되며 이동, 지나간 탭이 위/아래 섹션으로 나뉨(탭 순서 불변, spaces.js secDrag·dragSection·dropSection, sections.js assignSections).
 - 2026-12-14: 섹션 색(크롬 탭 그룹 방식). section.color = 테마 토큰(ansi4/2/5/3/6/1 순으로 안 쓴 색 자동, 제목 우클릭 메뉴 맨 위 색 견본으로 변경). 사이드바: 제목 = 색 점+색 이름+선, 섹션 탭 왼쪽에 3px 색 띠. 상단(sheet-tabs): 섹션 첫 탭 앞 색 이름표, 섹션 탭 아래 2px 색 밑줄(활성 탭 제외). 두 모드의 COLORS 목록은 같게 유지할 것.
 - 2026-12-14: 드래그로 탭을 옮긴 뒤에는 클릭(탭 선택)을 무시 — 보던 탭이 그대로 유지됨(sheet-tabs on_click은 this.drag?.moved, spaces.js는 this.tabDrag?.moved 확인).
+- 2026-12-14: 섹션 통째 이동. 섹션 줄 왼쪽 끝 grip(mods/space-folders/grip.svg)을 끌면 섹션(제목+탭)이 다른 섹션 사이로 스냅 이동, 놓으면 moveSectionTo(sections.js) → SectionKeeper가 탭 순서 정렬. 제목 본문 드래그(경계 이동)와 별개(spaces.js secMove·dragSectionMove·dropSectionMove).

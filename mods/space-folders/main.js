@@ -171,9 +171,10 @@ export default class SheetSide extends View {
           this.cancelSpaceDrag(cx);
           if (this.spaces.tabDrag && !this.spaces.tabDrag.settle) { this.spaces.tabDrag = null; cx.notify(); }
           if (this.spaces.secDrag && !this.spaces.secDrag.settle) { this.spaces.secDrag = null; cx.notify(); }
-        } else { this.spaces.dragTab(e, cx); this.spaces.dragSection(e, cx); }
+          if (this.spaces.secMove && !this.spaces.secMove.settle) { this.spaces.secMove = null; cx.notify(); }
+        } else { this.spaces.dragTab(e, cx); this.spaces.dragSection(e, cx); this.spaces.dragSectionMove(e, cx); }
       })
-      .on_window_mouse_up("left", (_e, cx) => { this.spaces.dropTab(cx); this.spaces.dropSection(cx); })
+      .on_window_mouse_up("left", (_e, cx) => { this.spaces.dropTab(cx); this.spaces.dropSection(cx); this.spaces.dropSectionMove(cx); })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
       .child(this.heading(t, narrow ? "" : this.spacesTitle(t)).mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))

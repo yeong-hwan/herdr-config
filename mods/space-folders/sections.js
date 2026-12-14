@@ -76,6 +76,15 @@ export function deleteSection(space, id) {
   save(space, { list: d.list.filter(x => x.id !== id), of: Object.fromEntries(Object.entries(d.of).filter(([, s]) => s !== id)) });
 }
 
+// To place `index` among the sections (0: first).
+export function moveSectionTo(space, id, index) {
+  const d = sectionsOf(space), x = d.list.find(y => y.id === id);
+  if (!x) return;
+  const list = d.list.filter(y => y.id !== id);
+  list.splice(Math.max(0, Math.min(index, list.length)), 0, x);
+  save(space, { ...d, list });
+}
+
 export function moveSection(space, id, by) {
   const d = sectionsOf(space), i = d.list.findIndex(x => x.id === id), j = i + by;
   if (i < 0 || j < 0 || j >= d.list.length) return;
