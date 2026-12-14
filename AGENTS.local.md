@@ -1,0 +1,13 @@
+# 내 설정 메모
+- 테마/폰트는 cmux(=Ghostty `~/.config/ghostty/config`)와 맞춤: `themes/cmux.json` + settings.json의 theme/font(D2Coding 13, weight 400).
+- Ghostty 색을 바꾸면 themes/cmux.json도 같이 갱신할 것.
+- 사용자는 항상 한국어 응답을 원함.
+- 글자 간격: terminal_cell_width 1.2 (JetBrains Mono 0.6em ÷ D2Coding 0.5em, cmux 자간 재현)
+- 레이아웃: `layouts/my-main.json` (main 복제). 사이드바는 `mods/my-side` (sheet-side 복제).
+  - 사이드바 위쪽: Spaces 목록 대신 현재 스페이스의 세션(탭) 목록 (part "tabs", ⌘1…⌘9 표시).
+  - 스페이스(회사/개인)는 거의 안 바꿈 → 사이드바 하단 칩(색 점+이름 ▾)에서 팝업으로 전환, ⌃1/⌃2 단축키도 그대로. 칩 우클릭 = 현재 스페이스 메뉴(이름 바꾸기·색·닫기).
+
+- 2026-12-14: herdr-space-folders(jankeesvw) 설치. layouts/main-folders.json + mods/space-folders (복사본, 원본 0.1.20 기준). keys.json에 layout:main-folders 섹션 추가. 내 레이아웃 my-main은 그대로.
+- 2026-12-14: mods/space-folders/spaces.js — 스페이스 아래 탭 목록에 에이전트 없는 탭(coder 연결 등)도 표시 (agentTabs 필터 대신 전체 탭). 원본 업데이트로 덮어쓰면 다시 적용할 것.
+- 2026-12-14: 탭 드래그 순서 바꾸기(끄는 탭이 그림자 진 고스트로 마우스를 따라오고, 나머지 탭은 left/top transition으로 비켜남, 놓으면 제자리로 미끄러진 뒤 tab.move). 상단: mods/sheet-tabs/main.js(this.drag, 측정된 탭 너비로 착지 위치 계산). 사이드바: mods/space-folders/spaces.js(tabDrag·dragTab·dropTab·tabGhost) + main.js(창 mouse move/up, 목록 relative + 고스트 자식). 같은 스페이스 안에서만. 원본 업데이트로 덮어쓰면 다시 적용할 것.
+- 2026-12-14: keys.json layout:main-folders에 cmd-alt-←/→ = tab.prev/next(상단 탭), cmd-alt-↑/↓ = space-folders.tabprev/tabnext(사이드바 줄 순서대로, 스페이스 넘어감, wrap). 기존 전역 cmd-alt-화살표(pane.go)는 이 레이아웃에서 가려짐. stepTab은 mods/space-folders/spaces.js.

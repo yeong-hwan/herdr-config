@@ -1,0 +1,20 @@
+# Herdr app writes these itself on every start / while running
+AGENTS.md
+*.d.ts
+jsconfig.json
+frame/
+icons/
+update-notes-media/
+update-notes.json
+data/
+telemetry/
+*.sock
+*.error
+*.reset-*
+installed.json
+seen.json
+shared.json
+view.json
+window.json
+.DS_Store
+layouts/.state/
