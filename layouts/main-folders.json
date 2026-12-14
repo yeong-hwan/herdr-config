@@ -220,6 +220,7 @@
     16
   ],
   "background": "chrome",
+  "toast": "quiet-toast",
   "terminal_padding": [
     6,
     18
