@@ -197,7 +197,7 @@ export class SectionEdit {
   constructor(options, cx) {
     this.options = options;
     const { space, section } = options.sectionEdit;
-    this.name = InputState.new({ value: sectionsOf(space).list.find(x => x.id === section)?.name ?? "", placeholder: "예: 장애 대응" });
+    this.name = InputState.new({ value: sectionsOf(space).list.find(x => x.id === section)?.name ?? "", placeholder: "예: backlog, agent-platform" });
     this.name.on("submit", () => this.save());
     this.name.focus();
     cx.timer.after(300, () => this.name.focus());

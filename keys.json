@@ -73,6 +73,7 @@
     "cmd-backspace": "send:\u0015"
   },
   "layout:main-folders": {
+    "cmd-n": "space-folders.newsection",
     "ctrl-1": "space-folders.section1",
     "ctrl-2": "space-folders.section2",
     "ctrl-3": "space-folders.section3",
