@@ -961,7 +961,7 @@ export class SpaceList {
       const ink = t[colorOf(sectionsOf(w.id).list, x)];
       // Its name in its color, starting where the color strip down its tabs does; the grip shows in the margin on hover.
       const shown = this.secHover === x.id || this.secMove?.section === x.id;
-      return slid(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left - 12).pr(8).gap(7).items_center().rounded(5)
+      return slid(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left - 14).pr(8).gap(7).items_center().rounded(5)
         .text_size(10.5).font_medium().text_color(ink).cursor_row_resize()
         .on_hover((on, cx) => { const v = on ? x.id : this.secHover === x.id ? null : this.secHover; if (v !== this.secHover) { this.secHover = v; cx.notify(); } })
         // The grip: drag it to move the whole section among the others.
