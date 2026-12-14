@@ -232,8 +232,8 @@ export default class Tabs extends View {
     const sec = (shared("tab-sections") ?? {})[space?.id] ?? { list: [], of: {} };
     const secOf = c => sec.list.some(x => x.id === sec.of[c.id]) ? sec.of[c.id] : null;
     // Its color, as space-folders' sections.js gives it (the same list of theme tokens).
-    const COLORS = ["ansi4", "ansi5", "ansi3", "ansi6", "ansi1"];
-    const secColor = id => { const k = sec.list.findIndex(x => x.id === id); return id ? t[sec.list[k].color ?? COLORS[k % COLORS.length]] : null; };
+    // A token or "#rrggbb"; space-folders stores one for every section.
+    const secColor = id => { const c = id && sec.list.find(x => x.id === id)?.color; return c ? t[c] ?? c : null; };
     const key = shown.map(x => x.id).join() + "|" + JSON.stringify(sec);
     // The move landed (or the tabs changed): the bar's own order now says where everything is.
     if (this.drag?.settle && this.drag.key !== key) this.drag = null;

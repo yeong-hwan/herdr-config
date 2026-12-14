@@ -14,7 +14,11 @@ export const SECTIONS = "tab-sections";
 const all = () => shared(SECTIONS) ?? {};
 // Each section has a color (a theme token, as folders use), like Chrome's tab groups: new ones
 // take the first one no other section in the space has. sheet-tabs has the same list.
-export const COLORS = [["ansi4", "Blue"], ["ansi5", "Purple"], ["ansi3", "Yellow"], ["ansi6", "Cyan"], ["ansi1", "Red"]];
+// In rainbow order, as the color picker shows them: theme tokens, or "#rrggbb" for the ones the
+// theme doesn't have. inkOf(t, color) turns either into a color.
+export const COLORS = [["ansi1", "Red"], ["#E8915A", "Orange"], ["ansi3", "Yellow"], ["#B5C95A", "Lime"], ["ansi6", "Cyan"],
+  ["ansi4", "Blue"], ["ansi5", "Purple"], ["#E07BA8", "Pink"], ["#7D8FB3", "Slate"]];
+export const inkOf = (t, color) => t[color] ?? color;
 export const colorOf = (list, x) => x.color ?? COLORS[Math.max(0, list.findIndex(y => y.id === x.id)) % COLORS.length][0];
 export const sectionsOf = (space) => ({ list: all()[space]?.list ?? [], of: all()[space]?.of ?? {} });
 
@@ -162,7 +166,7 @@ function normalize(w) {
 }
 
 export function openSectionMenu(space, section) {
-  openOverlay({ mod: MOD, kind: "popup", width: 216, height: 4 * 31 + 33 + 22, props: { sectionMenu: { space, section } } });
+  openOverlay({ mod: MOD, kind: "popup", width: 268, height: 4 * 31 + 33 + 22, props: { sectionMenu: { space, section } } });
 }
 
 const rows = (t, items, close) => items.map((item, i) => {
@@ -187,14 +191,14 @@ export class SectionMenu {
       { label: "섹션 삭제 (탭은 남음)", icon: "x", separated: true, action: () => deleteSection(space, section) },
     ];
     const current = colorOf(list, list[i] ?? { id: section });
-    const swatch = ([token, name]) => h_flex().id(`section-color-${token}`).size(28).items_center().justify_center().rounded(5)
+    const swatch = ([token, name]) => h_flex().id(`section-color-${token.replace("#", "")}`).size(26).items_center().justify_center().rounded(5)
       .tooltip(name).cursor_pointer().hover((s) => s.bg(t.hover))
       .on_click(() => { paintSection(space, section, token); this.close(); })
-      .child(h_flex().size(16).items_center().justify_center().rounded(4).bg(t[token])
+      .child(h_flex().size(16).items_center().justify_center().rounded(4).bg(inkOf(t, token))
         .when(token === current, (el) => el.child(icon("check", 11).text_color(t.chrome))));
     return v_flex().id("section-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .on_key_down((e, cx) => { if (e.key === "escape") { this.close(); cx.stop_propagation(); } })
-      .child(h_flex().h(33).px(3).gap(3).items_center().flex_none().children(COLORS.map(swatch)))
+      .child(h_flex().h(33).px(3).gap(2).items_center().flex_none().children(COLORS.map(swatch)))
       .children(rows(t, items, () => this.close()));
   }
 }

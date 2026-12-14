@@ -15,7 +15,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, settings } from "herdr";
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
-import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu, colorOf, moveSectionTo } from "./sections.js";
+import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu, colorOf, inkOf, moveSectionTo } from "./sections.js";
 import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -960,7 +960,7 @@ export class SpaceList {
     // A heading: its name and a thin line. Drag it up or down to move the line; right-click for its menu.
     const head = (x) => {
       const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
-      const ink = t[colorOf(sectionsOf(w.id).list, x)];
+      const ink = inkOf(t, colorOf(sectionsOf(w.id).list, x));
       // Its name in its color, starting where the color strip down its tabs does; the grip shows in the margin on hover.
       const shown = this.secHover === x.id || this.secMove?.section === x.id;
       return (sm ? (el => el) : slid)(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left - 14).pr(8).gap(7).items_center().rounded(5)
@@ -1014,7 +1014,7 @@ export class SpaceList {
     // A section's tabs as one block: a single color strip down its left, the rows (and their hover)
     // starting just right of it, the icons where they'd be anyway.
     const block = g => div().relative().pl(left - 6)
-      .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(t[colorOf(sectionsOf(w.id).list, g.section)]))
+      .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(inkOf(t, colorOf(sectionsOf(w.id).list, g.section))))
       .child(v_flex().children(g.tabs.map(c => row(c, false, true))));
     // A section as one block (heading and tabs): no ground of its own; moved by its grip, it lifts
     // as one (slid gives it the hover ground then).
