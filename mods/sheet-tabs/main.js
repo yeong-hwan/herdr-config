@@ -334,7 +334,6 @@ export default class Tabs extends View {
     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
-    const foot = side => svg(`mods/sheet-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheetColor ?? t.background);
     const item = (c, i, ghost = false) => {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
@@ -342,7 +341,7 @@ export default class Tabs extends View {
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 10).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT - 14).px(squeeze ? 4 : 10).gap(squeeze ? 4 : 7).rounded(7).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
@@ -377,7 +376,7 @@ export default class Tabs extends View {
       const open = Boolean(group) && !folded(c);
       const ends = open && (i === shown.length - 1 || secOf(shown[i + 1]) !== secOf(c));
       const ground = open && /^#[0-9a-f]{6}$/i.test(group) ? group + "26" : null; // its color at 15%
-      const divider = h_flex().h(TAB_HEIGHT).flex_none().items_center().pl(i === 0 ? 2 : 10).pr(6)
+      const divider = h_flex().h_full().flex_none().items_center().pl(i === 0 ? 2 : 10).pr(6)
         .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.dividers.get(c.id) !== v) { this.dividers.set(c.id, v); cx.notify(); } })
         .child(h_flex().id(`section-label-${c.id}`).h(18).px(7).rounded(5).items_center().bg(group ?? t.border).text_color(t.background)
           .cursor_grab().when(lifted, el => el.shadow_lg())
@@ -390,19 +389,15 @@ export default class Tabs extends View {
           .child(div().truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? ""))
           // Folded, it says how many tabs it holds.
           .when(folded(c), el => el.child(div().flex_none().opacity(0.75).child(String(shown.filter(x => secOf(x) === secOf(c)).length)))));
-      if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_start().flex_none()
-        .when(c.active && !compact, el => el.px(9).child(tab).child(foot("left").left(0)).child(foot("right").right(0)))
-        .when(!c.active || compact, el => el.child(tab));
-      const slot = h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
+      if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_center().flex_none().child(tab);
+      // Each tab is a rounded box, centered in the bar; the shown one is filled with the sheet's color.
+      const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().px(2)
         .when(Boolean(drag) && drag.id === c.id, el => el.opacity(0))
-        .when(c.active && !compact, el => el.px(9))
         .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } })
         .opacity(folded(c) ? 0 : 1).transition("opacity", 160)
-        .child(tab)
-        .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .child(tab);
       // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
-      return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
+      return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_center().flex_none()
         .when(Boolean(drag), el => el.left(shift(i)).transition("left", slide))
         .when(Boolean(sdrag), el => el.left(sx(i)).transition("left", slide).when(sdrag.id === secOf(c), el => el.opacity(0.85)))
         // A rename or status dot on this or an earlier tab can push the active one out.
@@ -415,8 +410,10 @@ export default class Tabs extends View {
         .child(slot)
         // Folding and opening slide: the tab's width goes to its label's (or nothing) and back.
         .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", { duration: 200, easing: "ease-out" }))
-        // The ground rises a little (3px) above the tabs (into the bar's spare top), so it wraps the shown one.
-        .when(Boolean(ground), el => el.h(TAB_HEIGHT + 3).items_end().bg(ground).when(Boolean(starts), el => el.rounded_tl(8)).when(ends, el => el.rounded_tr(8)));
+        // The open section's ground: a rounded band around its label and tabs, 3px in from the bar's
+        // top and bottom (so its middle stays the bar's), wrapping the shown tab on every side.
+        .when(Boolean(ground), el => el.h(TAB_HEIGHT - 6).mb(3).bg(ground)
+          .when(Boolean(starts), el => el.rounded_l(9)).when(ends, el => el.rounded_r(9)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
