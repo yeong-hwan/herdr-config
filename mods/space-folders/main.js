@@ -35,6 +35,7 @@ export default class SheetSide extends View {
           const c = String(await nextCommand()).split(".").pop();
           if (c === "next" || c === "prev") this.spaces.step(c === "next" ? 1 : -1);
           else if (c === "reopen") this.reopen.reopen();
+          else if (c === "back") this.sections?.back();
           else if (/^section\d$/.test(c)) goSection(Number(c.slice(7)));
           // Cmd+N: a new section in the shown space; it's made only once it's given a name.
           else if (c === "newsection") { const w = spaces().find(x => x.active); if (w) openSectionEdit(w.id, null); }

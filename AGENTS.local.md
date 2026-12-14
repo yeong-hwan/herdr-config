@@ -32,3 +32,4 @@
 - 2026-12-14: 상단 탭 줄과 시트 사이 4px 여백: sheet-tabs 루트 pb(4) + layouts/main-folders.json의 tabs 높이 46→50(탭은 검색창과 같은 높이 유지).
 - 2026-12-14: 섹션 색 목록에서 초록(ansi2) 제거(두 모드의 COLORS 모두). 목록에 없는 색을 가진 섹션은 SectionKeeper.keep()이 안 쓰는 색으로 바꿈.
 - 2026-12-14: 섹션 색 견본 9개, 무지개 순(빨강 ansi1, 주황 #E8915A, 노랑 ansi3, 라임 #B5C95A, 청록 ansi6, 파랑 ansi4, 보라 ansi5, 분홍 #E07BA8, 청회색 #7D8FB3). 색은 테마 토큰 또는 #hex(sections.js inkOf, sheet-tabs secColor는 t[c] ?? c). 메뉴 폭 268.
+- 2026-12-14: Cmd+Z(layout:main-folders) = space-folders.back → 직전에 보던 탭으로(스페이스 넘어서도). SectionKeeper가 활성 탭 기록(trail 최대 30), back()으로 이동한 경우 떠난 탭은 기록 안 함, 닫힌 탭은 건너뜀.

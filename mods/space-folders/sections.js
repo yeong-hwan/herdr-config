@@ -110,14 +110,37 @@ export function moveSection(space, id, by) {
 
 // Keeps every space's tabs grouped as the sections say, and puts a new tab in the section of the
 // tab that was shown before it. Called on every render of the list; does nothing when all is well.
+// (Its back() is Cmd+Z: the tab shown before this one, skipping tabs closed since.)
 export class SectionKeeper {
   constructor() {
     this.seen = null; // tab ids already known, per space
     this.front = {}; // the shown tab of each space, at the last look
+    this.trail = []; // tabs shown before, "space|tab", oldest first (Cmd+Z goes back along it)
+    this.here = null; // the tab shown now, "space|tab"
+    this.goingBack = false; // set by back(): the tab left that way isn't added to the trail
+  }
+
+  back() {
+    const ws = spaces().filter(w => !w.machine);
+    while (this.trail.length) {
+      const [space, tab] = this.trail.pop().split("|");
+      const w = ws.find(x => x.id === space);
+      if (!w?.tabs?.some(c => c.id === tab) || `${space}|${tab}` === this.here) continue;
+      this.goingBack = true;
+      if (!w.active) run("space.select", { id: space });
+      run("tab.select", { id: tab });
+      return;
+    }
   }
 
   keep() {
     const ws = spaces().filter(w => !w.machine);
+    const w0 = ws.find(w => w.active), on0 = w0?.tabs?.find(c => c.active), now = on0 ? `${w0.id}|${on0.id}` : null;
+    if (now && now !== this.here) {
+      if (this.here && !this.goingBack) { this.trail.push(this.here); if (this.trail.length > 30) this.trail.shift(); }
+      this.goingBack = false;
+      this.here = now;
+    }
     // Sections made before colors were stored took theirs from their place in the list, so moving
     // one recolored it: store the color each shows now, once, so it stays put.
     for (const w of ws) {
