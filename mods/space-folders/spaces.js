@@ -862,7 +862,7 @@ export class SpaceList {
     if (tabs.length < TABS_FROM) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
-    const H = ROW - 2, HH = 26, slide = { duration: 170, easing: "ease-out" };
+    const H = ROW - 2, HH = 22, slide = { duration: 170, easing: "ease-out" };
     // The tabs by section (sections.js): those in none, then each section under its heading.
     const gs = groups(w);
     const key = tabs.map(x => x.id).join() + "|" + JSON.stringify(sectionsOf(w.id));
@@ -959,13 +959,14 @@ export class SpaceList {
     const head = (x) => {
       const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
       const ink = t[colorOf(sectionsOf(w.id).list, x)];
-      // Like a Chrome tab group's label: its color, a dot where the strip down its tabs starts.
-      return slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left - 15).pr(8).pt(6).gap(7).items_center().rounded(5)
-        .text_size(11).font_semibold().text_color(ink).cursor_row_resize()
-        .hover(s => s.opacity(0.85))
+      // Its name in its color, lined up with the tabs' icons; the grip shows in the margin on hover.
+      const shown = this.secHover === x.id || this.secMove?.section === x.id;
+      return slid(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left).pr(8).gap(7).items_center().rounded(5)
+        .text_size(10.5).font_medium().text_color(ink).cursor_row_resize()
+        .on_hover((on, cx) => { const v = on ? x.id : this.secHover === x.id ? null : this.secHover; if (v !== this.secHover) { this.secHover = v; cx.notify(); } })
         // The grip: drag it to move the whole section among the others.
-        .child(div().id(`section-grip-${x.id}`).w(14).h(18).ml(-16).mr(2).flex_none().flex().items_center().justify_center().rounded(4)
-          .text_color(t.dim).cursor_grab().hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Drag to move the section")
+        .child(div().id(`section-grip-${x.id}`).absolute().left(left - 17).top(2).w(14).h(18).flex().items_center().justify_center().rounded(4)
+          .opacity(shown ? 1 : 0).text_color(t.dim).cursor_grab().hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Drag to move the section")
           .on_mouse_down("left", (e, cx) => {
             cx.stop_propagation();
             this.secMove = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };
