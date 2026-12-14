@@ -25,4 +25,4 @@
 - 2026-12-14: 상단 탭은 크롬 탭 그룹처럼 활성 섹션만 펼치고 나머지는 색 이름표(+탭 수)로 접음(sheet-tabs folded). 접힌 이름표 클릭 = space-folders.sectionN. Ctrl+1~9(layout:main-folders) = space-folders.sectionN → 그 섹션에서 마지막에 본 탭(shared section-last-tab, SectionKeeper가 기록), 없으면 첫 탭. 전역 ctrl-N(space.select)을 이 레이아웃에서 덮어씀.
 - 2026-12-14: 상단 탭 펼친 섹션 = 섹션 색 15% 옅은 배경(이름표~마지막 탭, 위 모서리 둥글게), 위/아래 색 선 제거. 접고 펼칠 때 각 탭 wrapper 너비를 width transition 200ms로(slot은 항상 그리고 overflow_hidden + opacity, 너비는 this.inner·this.dividers 측정값).
 - 2026-12-14: Cmd+N(layout:main-folders) = space-folders.newsection → 새 섹션 이름 입력 창(빈 이름이면 안 만들어짐). 전역 cmd-n(space.new)을 이 레이아웃에서 덮어씀. 예시 문구: backlog, agent-platform.
-- 2026-12-14: 펼친 섹션의 활성 탭은 5px 낮게(mt 5, 높이 -5) 그려 섹션 색 배경이 위를 감싸게 함.
+- 2026-12-14: 펼친 섹션의 색 배경은 탭보다 5px 높게(wrapper h TAB_HEIGHT+5, items_end) 그려 활성 탭을 위까지 감쌈. 탭 높이·글자 위치는 모두 같음.
