@@ -236,7 +236,9 @@ export default class Tabs extends View {
     const secColor = id => { const c = id && sec.list.find(x => x.id === id)?.color; return c ? t[c] ?? c : null; };
     const key = shown.map(x => x.id).join() + "|" + JSON.stringify(sec);
     // The move landed (or the tabs changed): the bar's own order now says where everything is.
-    if (this.drag?.settle && this.drag.key !== key) this.drag = null;
+    // (That render sets the widths at once: the dropped tab is already where its ghost glided to.)
+    const dropped = Boolean(this.drag?.settle && this.drag.key !== key);
+    if (dropped) this.drag = null;
     const drag = this.drag?.moved && this.drag.key === key ? this.drag : null;
     // Where each tab starts in the bar, from the widths last measured.
     const xs = []; let total = 0;
@@ -436,10 +438,10 @@ export default class Tabs extends View {
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_center().flex_none().child(tab);
       // Each tab is a rounded box, centered in the bar; the shown one is filled with the sheet's color.
       const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().pl(2).pr(ends ? 4 : 2)
-        .when(Boolean(drag) && drag.id === c.id, el => el.opacity(0))
         .when(Boolean(drag), el => el.left(gapAt(i) && !landing.end ? dw : 0).transition("left", slide))
         .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } })
-        .opacity(folded(c) ? 0 : 1).transition("opacity", 160)
+        // Its ghost floats instead while it's dragged.
+        .opacity(folded(c) || drag?.id === c.id ? 0 : 1).transition("opacity", drag?.id === c.id ? 1 : 160)
         .child(tab);
       // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
       return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_center().flex_none()
@@ -457,7 +459,7 @@ export default class Tabs extends View {
         .when(Boolean(starts), el => el.child(divider))
         .child(slot)
         // Folding and opening slide: the tab's width goes to its label's (or nothing) and back.
-        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", { duration: 200, easing: "ease-out" }));
+        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", dropped ? 1 : { duration: 200, easing: "ease-out" }));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
