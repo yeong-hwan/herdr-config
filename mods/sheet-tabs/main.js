@@ -229,6 +229,9 @@ export default class Tabs extends View {
     // tabs grouped by them): a thin line and the section's name before each section's first tab.
     const sec = (shared("tab-sections") ?? {})[space?.id] ?? { list: [], of: {} };
     const secOf = c => sec.list.some(x => x.id === sec.of[c.id]) ? sec.of[c.id] : null;
+    // Its color, as space-folders' sections.js gives it (the same list of theme tokens).
+    const COLORS = ["ansi4", "ansi2", "ansi5", "ansi3", "ansi6", "ansi1"];
+    const secColor = id => { const k = sec.list.findIndex(x => x.id === id); return id ? t[sec.list[k].color ?? COLORS[k % COLORS.length]] : null; };
     const key = shown.map(x => x.id).join() + "|" + JSON.stringify(sec);
     // The move landed (or the tabs changed): the bar's own order now says where everything is.
     if (this.drag?.settle && this.drag.key !== key) this.drag = null;
@@ -310,7 +313,8 @@ export default class Tabs extends View {
           if (e.click_count === 2) return run("tab.rename", { id: c.id });
           this.drag = { id: c.id, from: i, startX: e.position.x, dx: 0, moved: false, at: i, key, settle: false };
         })
-        .on_click(() => run("tab.select", { id: c.id }))
+        // A release that ends a drag isn't a click: the tab being worked in stays shown.
+        .on_click(() => { if (!this.drag?.moved) run("tab.select", { id: c.id }); })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
@@ -322,9 +326,12 @@ export default class Tabs extends View {
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("space-folders.close"); }).child(svg("mods/pane/close.svg").size(12))));
       const starts = secOf(c) && (i === 0 || secOf(shown[i - 1]) !== secOf(c));
-      const divider = h_flex().h(TAB_HEIGHT).flex_none().items_center().gap(6).pl(i === 0 ? 2 : 8).pr(6)
-        .when(i > 0, el => el.child(div().w(1).h(16).bg(t.border)))
-        .child(div().text_size(10.5).font_medium().text_color(t.dim).max_w(110).truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? ""));
+      const group = secColor(secOf(c));
+      // Like a Chrome tab group: a label in the section's color before its first tab, and a line
+      // in that color under its tabs (not under the shown one, which opens into the sheet).
+      const divider = h_flex().h(TAB_HEIGHT).flex_none().items_center().pl(i === 0 ? 2 : 10).pr(6)
+        .child(h_flex().h(18).px(7).rounded(5).items_center().bg(group ?? t.border).text_color(t.background)
+          .text_size(10.5).font_semibold().max_w(120).child(div().truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? "")));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(c.active && !compact, el => el.px(9).child(tab).child(foot("left").left(0)).child(foot("right").right(0)))
         .when(!c.active || compact, el => el.child(tab));
@@ -345,7 +352,8 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .when(Boolean(starts), el => el.child(divider))
-        .child(slot);
+        .child(slot)
+        .when(Boolean(group) && !c.active, el => el.child(div().absolute().left(0).right(0).bottom(0).h(2).bg(group)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));

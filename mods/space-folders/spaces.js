@@ -15,7 +15,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, settings } from "herdr";
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
-import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu } from "./sections.js";
+import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu, colorOf } from "./sections.js";
 import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -840,7 +840,7 @@ export class SpaceList {
     if (tabs.length < TABS_FROM) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
-    const H = ROW - 2, HH = 22, slide = { duration: 170, easing: "ease-out" };
+    const H = ROW - 2, HH = 26, slide = { duration: 170, easing: "ease-out" };
     // The tabs by section (sections.js): those in none, then each section under its heading.
     const gs = groups(w);
     const key = tabs.map(x => x.id).join() + "|" + JSON.stringify(sectionsOf(w.id));
@@ -914,17 +914,22 @@ export class SpaceList {
     // A heading: its name and a thin line. Drag it up or down to move the line; right-click for its menu.
     const head = (x) => {
       const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
-      return slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left).pr(8).gap(7).items_center().rounded(5)
-        .text_size(10.5).font_medium().text_color(held ? t.accent : t.dim).cursor_row_resize()
-        .hover(s => s.text_color(t.muted))
+      const ink = t[colorOf(sectionsOf(w.id).list, x)];
+      // Like a Chrome tab group's label: its color, a dot where the strip down its tabs starts.
+      return slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left - 15).pr(8).pt(6).gap(7).items_center().rounded(5)
+        .text_size(11).font_semibold().text_color(ink).cursor_row_resize()
+        .hover(s => s.opacity(0.85))
+        .child(div().size(9).flex_none().rounded(5).bg(ink))
         .on_mouse_down("left", e => {
           this.secDrag = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };
         })
         .on_mouse_down("right", () => openSectionMenu(w.id, x.id))
         .child(div().flex_none().max_w(160).truncate().child(x.name))
-        .child(div().flex_1().h(held ? 2 : 1).bg(held ? t.accent : t.border)), `h:${x.id}`);
+        .child(div().flex_1().h(held ? 2 : 1).bg(held ? ink : t.border)), `h:${x.id}`);
     };
+    const sectionColor = c => { const g = gs.find(g => g.tabs.includes(c)); return g?.section ? t[colorOf(sectionsOf(w.id).list, g.section)] : null; };
     const row = (c, ghost) => {
+      const strip = !ghost && sectionColor(c);
       const lead = ps.find(p => p.tab === c.id && p.program?.agent) ?? ps.find(p => p.tab === c.id);
       const program = lead?.program, on = w.active && c.active;
       const ink = on ? t.foreground : stale ? staleInk(t) : t.muted;
@@ -932,11 +937,15 @@ export class SpaceList {
         .text_size(12).text_color(ink).when(on, el => el.font_medium())
         .hover(s => s.bg(t.hover)).cursor_pointer()
         .when(Boolean(d) && !ghost && d.id === c.id, el => el.opacity(0))
+        // The section's color strip down the left of its tabs, under its dot.
+        .when(Boolean(strip), el => el.relative().child(div().absolute().top(0).bottom(0).left(left - 12).w(3).bg(strip)))
         .when(ghost, el => el.bg(t.raised).text_color(t.foreground).shadow_lg().opacity(0.96))
         .on_mouse_down("left", e => {
           this.tabDrag = { id: c.id, space: w.id, startY: e.position.y, rowY: e.bounds?.y ?? 0, dy: 0, moved: false, key, settle: false };
         })
         .on_click(() => {
+          // A release that ends a drag isn't a click: the tab being worked in stays shown.
+          if (this.tabDrag?.moved) return;
           if (!w.active) run("space.select", { id: w.id });
           if (!c.active || !w.active) run("tab.select", { id: c.id });
         })

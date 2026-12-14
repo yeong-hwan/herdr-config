@@ -12,6 +12,10 @@ import { icon } from "./menus.js";
 export const SECTIONS = "tab-sections";
 
 const all = () => shared(SECTIONS) ?? {};
+// Each section has a color (a theme token, as folders use), like Chrome's tab groups: new ones
+// take the first one no other section in the space has. sheet-tabs has the same list.
+export const COLORS = [["ansi4", "Blue"], ["ansi2", "Green"], ["ansi5", "Purple"], ["ansi3", "Yellow"], ["ansi6", "Cyan"], ["ansi1", "Red"]];
+export const colorOf = (list, x) => x.color ?? COLORS[Math.max(0, list.findIndex(y => y.id === x.id)) % COLORS.length][0];
 export const sectionsOf = (space) => ({ list: all()[space]?.list ?? [], of: all()[space]?.of ?? {} });
 
 function save(space, d) {
@@ -51,13 +55,20 @@ export function assignSections(space, pairs) {
 
 export function newSection(space, name, tab = null) {
   const d = sectionsOf(space), id = `sec${Date.now().toString(36)}`;
-  save(space, { list: [...d.list, { id, name }], of: tab ? { ...d.of, [tab]: id } : d.of });
+  const used = d.list.map(x => colorOf(d.list, x));
+  const color = (COLORS.find(([c]) => !used.includes(c)) ?? COLORS[d.list.length % COLORS.length])[0];
+  save(space, { list: [...d.list, { id, name, color }], of: tab ? { ...d.of, [tab]: id } : d.of });
   return id;
 }
 
 export function renameSection(space, id, name) {
   const d = sectionsOf(space);
   save(space, { ...d, list: d.list.map(x => x.id === id ? { ...x, name } : x) });
+}
+
+export function paintSection(space, id, color) {
+  const d = sectionsOf(space);
+  save(space, { ...d, list: d.list.map(x => x.id === id ? { ...x, color } : x) });
 }
 
 export function deleteSection(space, id) {
@@ -108,7 +119,7 @@ function normalize(w) {
 }
 
 export function openSectionMenu(space, section) {
-  openOverlay({ mod: MOD, kind: "popup", width: 200, height: 4 * 31 + 20, props: { sectionMenu: { space, section } } });
+  openOverlay({ mod: MOD, kind: "popup", width: 216, height: 4 * 31 + 33 + 22, props: { sectionMenu: { space, section } } });
 }
 
 const rows = (t, items, close) => items.map((item, i) => {
@@ -132,8 +143,15 @@ export class SectionMenu {
       { label: "아래로", icon: "chevron-down", disabled: i < 0 || i >= list.length - 1, action: () => moveSection(space, section, 1) },
       { label: "섹션 삭제 (탭은 남음)", icon: "x", separated: true, action: () => deleteSection(space, section) },
     ];
+    const current = colorOf(list, list[i] ?? { id: section });
+    const swatch = ([token, name]) => h_flex().id(`section-color-${token}`).size(28).items_center().justify_center().rounded(5)
+      .tooltip(name).cursor_pointer().hover((s) => s.bg(t.hover))
+      .on_click(() => { paintSection(space, section, token); this.close(); })
+      .child(h_flex().size(16).items_center().justify_center().rounded(4).bg(t[token])
+        .when(token === current, (el) => el.child(icon("check", 11).text_color(t.chrome))));
     return v_flex().id("section-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
       .on_key_down((e, cx) => { if (e.key === "escape") { this.close(); cx.stop_propagation(); } })
+      .child(h_flex().h(33).px(3).gap(3).items_center().flex_none().children(COLORS.map(swatch)))
       .children(rows(t, items, () => this.close()));
   }
 }
