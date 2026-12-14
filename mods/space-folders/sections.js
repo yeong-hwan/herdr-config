@@ -14,7 +14,7 @@ export const SECTIONS = "tab-sections";
 const all = () => shared(SECTIONS) ?? {};
 // Each section has a color (a theme token, as folders use), like Chrome's tab groups: new ones
 // take the first one no other section in the space has. sheet-tabs has the same list.
-export const COLORS = [["ansi4", "Blue"], ["ansi2", "Green"], ["ansi5", "Purple"], ["ansi3", "Yellow"], ["ansi6", "Cyan"], ["ansi1", "Red"]];
+export const COLORS = [["ansi4", "Blue"], ["ansi5", "Purple"], ["ansi3", "Yellow"], ["ansi6", "Cyan"], ["ansi1", "Red"]];
 export const colorOf = (list, x) => x.color ?? COLORS[Math.max(0, list.findIndex(y => y.id === x.id)) % COLORS.length][0];
 export const sectionsOf = (space) => ({ list: all()[space]?.list ?? [], of: all()[space]?.of ?? {} });
 
@@ -119,6 +119,17 @@ export class SectionKeeper {
     for (const w of ws) {
       const d = sectionsOf(w.id);
       if (d.list.some(x => !x.color)) save(w.id, { ...d, list: d.list.map(x => ({ ...x, color: colorOf(d.list, x) })) });
+      // A color taken out of COLORS (green was): such a section gets the first one no other uses.
+      const known = new Set(COLORS.map(([c]) => c)), e = sectionsOf(w.id);
+      if (e.list.some(x => !known.has(x.color))) {
+        const used = new Set(e.list.map(x => x.color));
+        save(w.id, { ...e, list: e.list.map(x => {
+          if (known.has(x.color)) return x;
+          const c = (COLORS.find(([c]) => !used.has(c)) ?? COLORS[0])[0];
+          used.add(c);
+          return { ...x, color: c };
+        }) });
+      }
     }
     if (this.seen) for (const w of ws) {
       const before = this.seen[w.id];
