@@ -14,3 +14,4 @@
 - 2026-12-14: 이 폴더는 git 저장소. 원격 company=backend-yeonghwan-chang/herdr-config, personal=yeong-hwan/herdr-config (둘 다 private). 앱이 자동 생성하는 파일(AGENTS.md, *.d.ts, data/, layouts/.state/ 등)은 .gitignore. 설정 바꾸면 커밋 후 두 원격 모두에 push.
 - 2026-12-14: Cmd+Shift+T = space-folders.reopen (mods/space-folders/reopen.js). 5초마다 탭별 공간·위치·이름·폴더·Claude 세션(hc get 포그라운드 pid → ~/.claude/sessions/<pid>.json)을 기억, 사라진 탭을 닫힌 스택에 쌓음. 다시 열 때 `zsh -ic "ccv --resume <세션>"`(세션 없으면 `ccv`)으로 새 탭을 같은 자리에 만듦. 스택은 메모리에만(앱/모드 재시작 시 비워짐).
 - 2026-12-14: ~/.claude.json projects["/Users/ably"].hasTrustDialogAccepted=true (홈에서 ccv 띄울 때 폴더 신뢰 질문 안 나오게).
+- 2026-12-14: Cmd+W와 상단 탭 X 버튼 = space-folders.close → 기본 confirm 다이얼로그로 확인 후 tab.close(confirmed). 함수 askClose는 mods/space-folders/reopen.js.

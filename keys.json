@@ -78,6 +78,7 @@
     "cmd-alt-up": "space-folders.tabprev",
     "cmd-alt-down": "space-folders.tabnext",
     "cmd-shift-t": "space-folders.reopen",
+    "cmd-w": "space-folders.close",
     "alt-down": "space-folders.next",
     "alt-up": "space-folders.prev",
     "ctrl-shift-pagedown": "space-folders.next",

@@ -4,7 +4,7 @@ import { agents, checking, keys, layout, nextCommand, openOverlay, panes, props,
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
-import { Reopen } from "./reopen.js";
+import { Reopen, askClose } from "./reopen.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 import { FolderMenu, FolderEdit } from "./folder-views.js";
 import { folders, folderOf, newFolder, newSpaceIn, agentShown, filterMachine } from "./folders.js";
@@ -31,6 +31,7 @@ export default class SheetSide extends View {
           const c = String(await nextCommand()).split(".").pop();
           if (c === "next" || c === "prev") this.spaces.step(c === "next" ? 1 : -1);
           else if (c === "reopen") this.reopen.reopen();
+          else if (c === "close") askClose();
           else if (c === "tabnext" || c === "tabprev") this.spaces.stepTab(c === "tabnext" ? 1 : -1);
           else if (c === "machines") cycleFilter(this.spaces.machines.map(m => m.name));
           cx.notify();

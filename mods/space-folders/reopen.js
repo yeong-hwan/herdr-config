@@ -6,7 +6,7 @@
 // Every few seconds it notes, for each tab on this computer, where it is and which Claude session
 // its terminal runs (hc gives the terminal's foreground pid; Claude writes the session of each pid
 // to ~/.claude/sessions/<pid>.json). A noted tab no longer listed was closed.
-import { spaces, panes, hc, readTextFile, home, run } from "herdr";
+import { spaces, panes, hc, readTextFile, home, run, openOverlay } from "herdr";
 
 const EVERY = 5000;
 const KEEP = 20; // closed tabs remembered, newest last
@@ -80,6 +80,19 @@ export class Reopen {
     };
     this.timer.after(100, place);
   }
+}
+
+// Cmd+W (keys.json: "space-folders.close"): asks before closing the shown tab.
+export function askClose(id = null) {
+  const tab = id ? spaces().flatMap(w => w.tabs ?? []).find(c => c.id === id) : spaces().find(w => w.active)?.tabs?.find(c => c.active);
+  if (!tab) return;
+  const lead = panes().find(p => p.tab === tab.id && p.program?.agent) ?? panes().find(p => p.tab === tab.id);
+  const name = tab.named ? tab.name : lead?.title || tab.name;
+  openOverlay({ mod: "confirm", kind: "dialog", width: 420, height: 170, props: {
+    title: "이 탭을 닫을까요?",
+    detail: `"${name}" 탭과 그 안의 터미널(실행 중인 Claude 포함)이 종료됩니다. 닫은 뒤에는 Cmd+Shift+T로 대화를 다시 열 수 있습니다.`,
+    command: { name: "tab.close", args: { id: tab.id, confirmed: true } },
+  } });
 }
 
 // The Claude session a terminal's foreground Claude runs, or null.

@@ -315,7 +315,7 @@ export default class Tabs extends View {
         .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
-          .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
+          .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("space-folders.close"); }).child(svg("mods/pane/close.svg").size(12))));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(c.active && !compact, el => el.px(9).child(tab).child(foot("left").left(0)).child(foot("right").right(0)))
         .when(!c.active || compact, el => el.child(tab));
