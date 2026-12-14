@@ -334,6 +334,14 @@ export default class Tabs extends View {
     const sheetColor = (onSheet.find(p => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
     const sheetInk = sheetColor && inkOn(sheetColor);
     const closeInk = sheetColor && mix(sheetColor, sheetInk, 0.78);
+    const statusMark = status => {
+      const slot = h_flex().w(14).flex_none().items_center().justify_center();
+      if (status === "blocked") return slot.child(h_flex().h(16).px(4).rounded(4).items_center().bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child("!"));
+      if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
+      const dot = div().size(7).rounded_full();
+      if (status === "done") return slot.child(dot.bg(t.done));
+      return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
+    };
     const item = (c, i, ghost = false) => {
       const lead = allPanes.find(p => p.tab === c.id && p.program?.agent) ?? allPanes.find(p => p.tab === c.id);
       const program = lead?.program;
@@ -357,12 +365,15 @@ export default class Tabs extends View {
         // A release that ends a drag isn't a click: the tab being worked in stays shown.
         .on_click(() => { if (!this.drag?.moved) run("tab.select", { id: c.id }); })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-        .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
-          .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
+        // An agent shows its state where its icon was (as the sidebar does): a ring when idle, a spinner
+        // while working, a dot when done, ! when it needs you. Any other program keeps its icon.
+        .when(Boolean(program?.agent), el => el.child(statusMark(c.status)))
+        .when(!program?.agent && Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
+          .child(program.tint || program.icon.endsWith(".svg") ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(170).truncate().child(name))
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
-        .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-        .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
+        .when(!program?.agent && !squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+        .when(!program?.agent && !squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("space-folders.close"); }).child(svg("mods/pane/close.svg").size(12))));
