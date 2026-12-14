@@ -73,6 +73,15 @@
     "cmd-backspace": "send:\u0015"
   },
   "layout:main-folders": {
+    "ctrl-1": "space-folders.section1",
+    "ctrl-2": "space-folders.section2",
+    "ctrl-3": "space-folders.section3",
+    "ctrl-4": "space-folders.section4",
+    "ctrl-5": "space-folders.section5",
+    "ctrl-6": "space-folders.section6",
+    "ctrl-7": "space-folders.section7",
+    "ctrl-8": "space-folders.section8",
+    "ctrl-9": "space-folders.section9",
     "cmd-alt-left": "space-folders.tabprev",
     "cmd-alt-right": "space-folders.tabnext",
     "cmd-alt-up": "space-folders.tabprev",

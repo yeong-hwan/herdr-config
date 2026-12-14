@@ -53,6 +53,17 @@ export function assignSections(space, pairs) {
   save(space, { list: d.list, of: { ...d.of, ...Object.fromEntries(pairs) } });
 }
 
+const LAST = "section-last-tab";
+// Ctrl+n: the n-th section that has tabs in the shown space, at the tab last shown in it (else its first).
+export function goSection(n) {
+  const w = spaces().find(x => x.active);
+  if (!w) return;
+  const g = groups(w).filter(g => g.section && g.tabs.length)[n - 1];
+  if (!g) return;
+  const last = (shared(LAST) ?? {})[w.id]?.[g.section.id];
+  run("tab.select", { id: (g.tabs.find(c => c.id === last) ?? g.tabs[0]).id });
+}
+
 export function newSection(space, name, tab = null) {
   const d = sectionsOf(space), id = `sec${Date.now().toString(36)}`;
   const used = d.list.map(x => colorOf(d.list, x));
@@ -117,6 +128,12 @@ export class SectionKeeper {
     }
     this.seen = Object.fromEntries(ws.map(w => [w.id, new Set((w.tabs ?? []).map(c => c.id))]));
     for (const w of ws) { const on = (w.tabs ?? []).find(c => c.active); if (on) this.front[w.id] = on.id; }
+    // The tab last shown in each section, for Ctrl+number and the top bar's folded labels.
+    const last = shared(LAST) ?? {};
+    for (const w of ws) {
+      const on = (w.tabs ?? []).find(c => c.active), s = on && sectionIdOf(w.id, on.id);
+      if (s && last[w.id]?.[s] !== on.id) setShared(LAST, { ...last, [w.id]: { ...last[w.id], [s]: on.id } });
+    }
     for (const w of spaces().filter(x => !x.machine)) normalize(w);
   }
 }

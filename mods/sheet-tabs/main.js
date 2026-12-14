@@ -275,6 +275,11 @@ export default class Tabs extends View {
       sx = k => at.get(blockOf(k)) - start.get(blockOf(k));
     }
     const active = shown.findIndex(tab => tab.active);
+    // Like Chrome's tab groups: the shown tab's section is open, every other section folds to its
+    // label (click it, or Ctrl+its number, to open it). Tabs in no section always show.
+    const openSec = active >= 0 ? secOf(shown[active]) : null;
+    const folded = c => secOf(c) !== null && secOf(c) !== openSec;
+    const numbered = sec.list.filter(x => shown.some(c => secOf(c) === x.id)).map(x => x.id);
     const selected = shown[active]?.id;
     const allPanes = panes();
     const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = window();
@@ -367,7 +372,11 @@ export default class Tabs extends View {
             cx.stop_propagation();
             this.secDrag = { id: secOf(c), startX: e.position.x, dx: 0, moved: false, key, settle: false };
           })
-          .text_size(10.5).font_semibold().max_w(120).child(div().truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? "")));
+          .on_click(() => { if (!this.secDrag?.moved && folded(c)) run(`space-folders.section${numbered.indexOf(secOf(c)) + 1}`); })
+          .text_size(10.5).font_semibold().max_w(150).gap(5)
+          .child(div().truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? ""))
+          // Folded, it says how many tabs it holds.
+          .when(folded(c), el => el.child(div().flex_none().opacity(0.75).child(String(shown.filter(x => secOf(x) === secOf(c)).length)))));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(c.active && !compact, el => el.px(9).child(tab).child(foot("left").left(0)).child(foot("right").right(0)))
         .when(!c.active || compact, el => el.child(tab));
@@ -392,8 +401,8 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .when(Boolean(starts), el => el.child(divider))
-        .child(slot)
-        .when(Boolean(group) && !c.active, el => el.child(div().absolute().left(0).right(0).bottom(0).h(2).bg(group)));
+        .when(!folded(c), el => el.child(slot))
+        .when(Boolean(group) && !c.active && !folded(c), el => el.child(div().absolute().left(0).right(0).bottom(0).h(2).bg(group)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
