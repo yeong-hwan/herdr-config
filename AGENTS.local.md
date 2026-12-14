@@ -11,3 +11,4 @@
 - 2026-12-14: mods/space-folders/spaces.js — 스페이스 아래 탭 목록에 에이전트 없는 탭(coder 연결 등)도 표시 (agentTabs 필터 대신 전체 탭). 원본 업데이트로 덮어쓰면 다시 적용할 것.
 - 2026-12-14: 탭 드래그 순서 바꾸기(끄는 탭이 그림자 진 고스트로 마우스를 따라오고, 나머지 탭은 left/top transition으로 비켜남, 놓으면 제자리로 미끄러진 뒤 tab.move). 상단: mods/sheet-tabs/main.js(this.drag, 측정된 탭 너비로 착지 위치 계산). 사이드바: mods/space-folders/spaces.js(tabDrag·dragTab·dropTab·tabGhost) + main.js(창 mouse move/up, 목록 relative + 고스트 자식). 같은 스페이스 안에서만. 원본 업데이트로 덮어쓰면 다시 적용할 것.
 - 2026-12-14: keys.json layout:main-folders에 cmd-alt-←/→ = tab.prev/next(상단 탭), cmd-alt-↑/↓ = space-folders.tabprev/tabnext(사이드바 줄 순서대로, 스페이스 넘어감, wrap). 기존 전역 cmd-alt-화살표(pane.go)는 이 레이아웃에서 가려짐. stepTab은 mods/space-folders/spaces.js.
+- 2026-12-14: 이 폴더는 git 저장소. 원격 company=backend-yeonghwan-chang/herdr-config, personal=yeong-hwan/herdr-config (둘 다 private). 앱이 자동 생성하는 파일(AGENTS.md, *.d.ts, data/, layouts/.state/ 등)은 .gitignore. 설정 바꾸면 커밋 후 두 원격 모두에 push.
