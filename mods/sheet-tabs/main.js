@@ -342,7 +342,9 @@ export default class Tabs extends View {
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
+      // The shown tab in an open section stands a little lower, so the section's ground wraps it.
+      const inset = c.active && Boolean(secColor(secOf(c))) && !folded(c) ? 5 : 0;
+      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).mt(inset).h(TAB_HEIGHT - inset).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
         .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
