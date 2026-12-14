@@ -862,7 +862,7 @@ export class SpaceList {
     if (tabs.length < TABS_FROM) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
-    const H = ROW - 2, HH = 22, GAP = 4, PB = 3, slide = { duration: 170, easing: "ease-out" };
+    const H = ROW - 2, HH = 22, GAP = 0, PB = 0, slide = { duration: 170, easing: "ease-out" };
     // The tabs by section (sections.js): those in none, then each section under its heading.
     const gs = groups(w);
     const key = tabs.map(x => x.id).join() + "|" + JSON.stringify(sectionsOf(w.id));
@@ -956,7 +956,7 @@ export class SpaceList {
     }
     const moving = sm ? new Set([`h:${sm.section}`, ...(gs.find(g => g.section?.id === sm.section)?.tabs ?? []).map(c => c.id)]) : null;
     const slid = (el, k) => d || sd || sm ? el.relative().top(offset(k)).transition("top", slide)
-      .when(Boolean(moving?.has(k)), el => el.bg(t.hover).rounded(5)) : el;
+      .when(Boolean(moving?.has(k)), el => el.bg(t.raised).rounded(8).shadow_lg()) : el;
     // A heading: its name and a thin line. Drag it up or down to move the line; right-click for its menu.
     const head = (x) => {
       const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
@@ -1015,9 +1015,10 @@ export class SpaceList {
     const block = g => div().relative().pl(left - 6)
       .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(t[colorOf(sectionsOf(w.id).list, g.section)]))
       .child(v_flex().children(g.tabs.map(c => row(c, false, true))));
-    // A section as one card: a faint rounded ground under its heading and its tabs together.
+    // A section as one block (heading and tabs): no ground of its own; moved by its grip, it lifts
+    // as one (slid gives it the hover ground then).
     const card = g => {
-      const el = v_flex().mt(GAP).pb(PB).rounded(8).bg(tint(t.foreground, 0.035))
+      const el = v_flex().mt(GAP).pb(PB).rounded(8)
         .child(head(g.section)).when(g.tabs.length > 0, el => el.child(block(g)));
       return sm ? slid(el, `h:${g.section.id}`) : el;
     };
