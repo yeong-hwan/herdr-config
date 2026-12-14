@@ -984,15 +984,18 @@ export class SpaceList {
         .child(div().flex_none().max_w(160).truncate().child(x.name))
         .child(div().flex_1().h(held ? 2 : 1).bg(held ? ink : t.border)), `h:${x.id}`);
     };
-    const row = (c, ghost, inBlock = false) => {
+    // inBlock: the row's section color, drawn as the row's own piece of the strip down the section's
+    // left, so it slides with the row while one is dragged (and a hidden row hides its piece).
+    const row = (c, ghost, inBlock = null) => {
       const lead = ps.find(p => p.tab === c.id && p.program?.agent) ?? ps.find(p => p.tab === c.id);
       const program = lead?.program, on = w.active && c.active;
       const ink = on ? t.foreground : stale ? staleInk(t) : t.muted;
-      const el = h_flex().id(ghost ? "space-tab-ghost" : `space-tab-${c.id}`).h(H).flex_none().pl(inBlock ? 6 : left).pr(8).gap(7).items_center().rounded(7)
+      const el = h_flex().id(ghost ? "space-tab-ghost" : `space-tab-${c.id}`).h(H).flex_none().pl(inBlock && !ghost ? 6 : left).pr(8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(ink).when(on, el => el.font_medium())
         .hover(s => s.bg(t.hover)).cursor_pointer()
         .when(Boolean(d) && !ghost && d.id === c.id, el => el.opacity(0))
         .when(ghost, el => el.bg(t.raised).text_color(t.foreground).shadow_lg().opacity(0.96))
+        .when(Boolean(inBlock), el => el.relative().child(div().absolute().top(0).bottom(0).left(ghost ? left - 12 : -6).w(2).bg(inBlock)))
         .on_mouse_down("left", e => {
           this.tabDrag = { id: c.id, space: w.id, startY: e.position.y, rowY: e.bounds?.y ?? 0, dy: 0, moved: false, key, settle: false };
         })
@@ -1016,9 +1019,9 @@ export class SpaceList {
     };
     // A section's tabs as one block: a single color strip down its left, the rows (and their hover)
     // starting just right of it, the icons where they'd be anyway.
+    const inkOfSection = sec => inkOf(t, colorOf(sectionsOf(w.id).list, sec));
     const block = g => div().relative().pl(left - 6)
-      .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(inkOf(t, colorOf(sectionsOf(w.id).list, g.section))))
-      .child(v_flex().children(g.tabs.map(c => row(c, false, true))));
+      .child(v_flex().children(g.tabs.map(c => row(c, false, inkOfSection(g.section)))));
     // A section as one block (heading and tabs): no ground of its own; moved by its grip, it lifts
     // as one (slid gives it the hover ground then).
     const card = g => {
@@ -1030,7 +1033,9 @@ export class SpaceList {
     if (d) {
       const z = settings().zoom, c = tabs.find(x => x.id === d.id);
       this.tabGhost = div().absolute().left(8).right(8).top((d.rowY - d.listY) / z + d.scrollY + d.dy)
-        .transition("top", d.settle ? slide : 1).child(row(c, true));
+        .transition("top", d.settle ? slide : 1)
+        // It carries the strip of the section it would land in (none outside every section).
+        .child(row(c, true, d.section ? inkOfSection(gs.find(g => g.section?.id === d.section)?.section) : null));
     }
     return gs.flatMap(g => !g.section ? g.tabs.map(c => row(c, false)) : [card(g)]);
   }
