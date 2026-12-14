@@ -21,3 +21,4 @@
 - 2026-12-14: 드래그로 탭을 옮긴 뒤에는 클릭(탭 선택)을 무시 — 보던 탭이 그대로 유지됨(sheet-tabs on_click은 this.drag?.moved, spaces.js는 this.tabDrag?.moved 확인).
 - 2026-12-14: 섹션 통째 이동. 섹션 줄 왼쪽 끝 grip(mods/space-folders/grip.svg)을 끌면 섹션(제목+탭)이 다른 섹션 사이로 스냅 이동, 놓으면 moveSectionTo(sections.js) → SectionKeeper가 탭 순서 정렬. 제목 본문 드래그(경계 이동)와 별개(spaces.js secMove·dragSectionMove·dropSectionMove).
 - 2026-12-14: 상단 탭 섹션 이름표를 끌면 섹션 통째 이동(sheet-tabs secDrag, 놓으면 tab-sections list 순서 변경 → space-folders SectionKeeper가 탭 순서 정렬). 활성 탭은 밑줄 대신 위쪽에 섹션 색 2px 선. 색 없는 옛 섹션은 SectionKeeper.keep()이 현재 색을 한 번 저장(순서 바꾸면 색이 바뀌던 버그 수정).
+- 2026-12-14: 사이드바 섹션 = 카드 하나(제목+탭, 옅은 배경 tint(foreground,0.035), rounded 8, 위 GAP 4·아래 PB 3 — tabRows layout()과 드래그 위치 계산에 같이 반영). 탭 왼쪽 색 띠는 섹션당 하나(2px), 섹션명은 띠보다 약 1px 왼쪽, 손잡이는 마우스 올릴 때만.

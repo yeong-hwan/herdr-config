@@ -862,7 +862,7 @@ export class SpaceList {
     if (tabs.length < TABS_FROM) return [];
     // Under the space's name: past its mark (15) and the gap after it (9); a worktree's further in.
     const left = indent(folder, nested) + 24 + (tree ? 22 : 0);
-    const H = ROW - 2, HH = 22, slide = { duration: 170, easing: "ease-out" };
+    const H = ROW - 2, HH = 22, GAP = 4, PB = 3, slide = { duration: 170, easing: "ease-out" };
     // The tabs by section (sections.js): those in none, then each section under its heading.
     const gs = groups(w);
     const key = tabs.map(x => x.id).join() + "|" + JSON.stringify(sectionsOf(w.id));
@@ -873,8 +873,9 @@ export class SpaceList {
     const layout = (gsx) => {
       const at = new Map(); let y = 0;
       for (const g of gsx) {
-        if (g.section) { at.set(`h:${g.section.id}`, y); y += HH; }
+        if (g.section) { y += GAP; at.set(`h:${g.section.id}`, y); y += HH; }
         for (const c of g.tabs) { at.set(c.id, y); y += H; }
+        if (g.section) y += PB;
       }
       return at;
     };
@@ -888,11 +889,12 @@ export class SpaceList {
         const ghost = (natural.get(d.id) ?? 0) + d.dy;
         let y = 0, best = null;
         compact.forEach((g, gi) => {
-          if (g.section) y += HH;
+          if (g.section) y += GAP + HH;
           for (let p = 0; p <= g.tabs.length; p++) {
             if (!best || Math.abs(y - ghost) < Math.abs(best.y - ghost)) best = { gi, p, y };
             if (p < g.tabs.length) y += H;
           }
+          if (g.section) y += PB;
         });
         d.target = best;
       }
@@ -961,7 +963,7 @@ export class SpaceList {
       const ink = t[colorOf(sectionsOf(w.id).list, x)];
       // Its name in its color, starting where the color strip down its tabs does; the grip shows in the margin on hover.
       const shown = this.secHover === x.id || this.secMove?.section === x.id;
-      return slid(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left - 14).pr(8).gap(7).items_center().rounded(5)
+      return (sm ? (el => el) : slid)(h_flex().id(`section-${x.id}`).relative().h(HH).flex_none().pl(left - 14).pr(8).gap(7).items_center().rounded(5)
         .text_size(10.5).font_medium().text_color(ink).cursor_row_resize()
         .on_hover((on, cx) => { const v = on ? x.id : this.secHover === x.id ? null : this.secHover; if (v !== this.secHover) { this.secHover = v; cx.notify(); } })
         // The grip: drag it to move the whole section among the others.
@@ -1010,11 +1012,14 @@ export class SpaceList {
     };
     // A section's tabs as one block: a single color strip down its left, the rows (and their hover)
     // starting just right of it, the icons where they'd be anyway.
-    const block = g => {
-      const el = div().relative().pl(left - 6)
-        .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(t[colorOf(sectionsOf(w.id).list, g.section)]))
-        .child(v_flex().children(g.tabs.map(c => row(c, false, true))));
-      return sm ? slid(el, g.tabs[0].id) : el;
+    const block = g => div().relative().pl(left - 6)
+      .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(t[colorOf(sectionsOf(w.id).list, g.section)]))
+      .child(v_flex().children(g.tabs.map(c => row(c, false, true))));
+    // A section as one card: a faint rounded ground under its heading and its tabs together.
+    const card = g => {
+      const el = v_flex().mt(GAP).pb(PB).rounded(8).bg(tint(t.foreground, 0.035))
+        .child(head(g.section)).when(g.tabs.length > 0, el => el.child(block(g)));
+      return sm ? slid(el, `h:${g.section.id}`) : el;
     };
     // The dragged one, over the list (drawn last, so above every row): where it was, plus how far it went.
     if (d) {
@@ -1022,7 +1027,7 @@ export class SpaceList {
       this.tabGhost = div().absolute().left(8).right(8).top((d.rowY - d.listY) / z + d.scrollY + d.dy)
         .transition("top", d.settle ? slide : 1).child(row(c, true));
     }
-    return gs.flatMap(g => !g.section ? g.tabs.map(c => row(c, false)) : [head(g.section), ...(g.tabs.length ? [block(g)] : [])]);
+    return gs.flatMap(g => !g.section ? g.tabs.map(c => row(c, false)) : [card(g)]);
   }
 
   // A folder's row, as tall as a space's: its mark, name, its agents' marks when folded, a + and a
