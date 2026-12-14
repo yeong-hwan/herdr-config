@@ -979,18 +979,14 @@ export class SpaceList {
         .child(div().flex_none().max_w(160).truncate().child(x.name))
         .child(div().flex_1().h(held ? 2 : 1).bg(held ? ink : t.border)), `h:${x.id}`);
     };
-    const sectionColor = c => { const g = gs.find(g => g.tabs.includes(c)); return g?.section ? t[colorOf(sectionsOf(w.id).list, g.section)] : null; };
-    const row = (c, ghost) => {
-      const strip = !ghost && sectionColor(c);
+    const row = (c, ghost, inBlock = false) => {
       const lead = ps.find(p => p.tab === c.id && p.program?.agent) ?? ps.find(p => p.tab === c.id);
       const program = lead?.program, on = w.active && c.active;
       const ink = on ? t.foreground : stale ? staleInk(t) : t.muted;
-      const el = h_flex().id(ghost ? "space-tab-ghost" : `space-tab-${c.id}`).h(H).flex_none().pl(left).pr(8).gap(7).items_center().rounded(7)
+      const el = h_flex().id(ghost ? "space-tab-ghost" : `space-tab-${c.id}`).h(H).flex_none().pl(inBlock ? 6 : left).pr(8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(ink).when(on, el => el.font_medium())
         .hover(s => s.bg(t.hover)).cursor_pointer()
         .when(Boolean(d) && !ghost && d.id === c.id, el => el.opacity(0))
-        // The section's color strip down the left of its tabs, under its dot.
-        .when(Boolean(strip), el => el.relative().child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(strip)))
         .when(ghost, el => el.bg(t.raised).text_color(t.foreground).shadow_lg().opacity(0.96))
         .on_mouse_down("left", e => {
           this.tabDrag = { id: c.id, space: w.id, startY: e.position.y, rowY: e.bounds?.y ?? 0, dy: 0, moved: false, key, settle: false };
@@ -1009,7 +1005,16 @@ export class SpaceList {
         .child(div().flex_1().min_w(0).truncate().child(tabLabel(c, lead)))
         // The agents list's mark: a ring when idle, a spinner while working, a dot when done, ! when it needs you.
         .child(mark(t, asShown(c.status, stale), true));
-      return ghost ? el : slid(el, c.id);
+      // A whole section moving slides as one block (below), not row by row.
+      return ghost || (inBlock && sm) ? el : slid(el, c.id);
+    };
+    // A section's tabs as one block: a single color strip down its left, the rows (and their hover)
+    // starting just right of it, the icons where they'd be anyway.
+    const block = g => {
+      const el = div().relative().pl(left - 6)
+        .child(div().absolute().top(0).bottom(0).left(left - 12).w(2).bg(t[colorOf(sectionsOf(w.id).list, g.section)]))
+        .child(v_flex().children(g.tabs.map(c => row(c, false, true))));
+      return sm ? slid(el, g.tabs[0].id) : el;
     };
     // The dragged one, over the list (drawn last, so above every row): where it was, plus how far it went.
     if (d) {
@@ -1017,7 +1022,7 @@ export class SpaceList {
       this.tabGhost = div().absolute().left(8).right(8).top((d.rowY - d.listY) / z + d.scrollY + d.dy)
         .transition("top", d.settle ? slide : 1).child(row(c, true));
     }
-    return gs.flatMap(g => [...(g.section ? [head(g.section)] : []), ...g.tabs.map(c => row(c, false))]);
+    return gs.flatMap(g => !g.section ? g.tabs.map(c => row(c, false)) : [head(g.section), ...(g.tabs.length ? [block(g)] : [])]);
   }
 
   // A folder's row, as tall as a space's: its mark, name, its agents' marks when folded, a + and a
