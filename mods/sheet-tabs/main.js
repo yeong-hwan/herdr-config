@@ -349,7 +349,7 @@ export default class Tabs extends View {
       const programSheet = c.active && sheetColor;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const squeeze = c.active && narrowTab;
-      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT - 14).px(squeeze ? 4 : 10).gap(squeeze ? 4 : 7).rounded(7).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(ghost ? "tab-ghost" : `tab-${c.id}`).h(TAB_HEIGHT - 14).px(squeeze ? 4 : 7).gap(squeeze ? 4 : 7).rounded(7).items_center().flex_none().text_size(12.5)
         // The shown tab: a step lighter than what's around it (the foreground at 12%, so its
         // section's color still shows through), like a card lifted off the bar.
         .when(c.active, el => el.bg(/^#[0-9a-f]{6}$/i.test(t.foreground) ? t.foreground + "1f" : t.selected).font_medium()
