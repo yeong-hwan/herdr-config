@@ -118,15 +118,21 @@ export class SectionKeeper {
     this.trail = []; // tabs shown before, "space|tab", oldest first (Cmd+Z goes back along it)
     this.here = null; // the tab shown now, "space|tab"
     this.goingBack = false; // set by back(): the tab left that way isn't added to the trail
+    this.ahead = []; // tabs left by going back, newest last (Cmd+Shift+Z goes forward along it)
+    this.goingForward = false; // set by forward(): moving on doesn't drop what's still ahead
   }
 
-  back() {
+  back() { this.step(this.trail, () => { this.goingBack = true; if (this.here) this.ahead.push(this.here); }); }
+  forward() { this.step(this.ahead, () => { this.goingForward = true; }); }
+
+  // To the newest tab on `list` that still exists (dropping the closed ones on the way).
+  step(list, before) {
     const ws = spaces().filter(w => !w.machine);
-    while (this.trail.length) {
-      const [space, tab] = this.trail.pop().split("|");
+    while (list.length) {
+      const [space, tab] = list.pop().split("|");
       const w = ws.find(x => x.id === space);
       if (!w?.tabs?.some(c => c.id === tab) || `${space}|${tab}` === this.here) continue;
-      this.goingBack = true;
+      before();
       if (!w.active) run("space.select", { id: space });
       run("tab.select", { id: tab });
       return;
@@ -138,7 +144,10 @@ export class SectionKeeper {
     const w0 = ws.find(w => w.active), on0 = w0?.tabs?.find(c => c.active), now = on0 ? `${w0.id}|${on0.id}` : null;
     if (now && now !== this.here) {
       if (this.here && !this.goingBack) { this.trail.push(this.here); if (this.trail.length > 30) this.trail.shift(); }
+      // Going somewhere new (not back or forward) leaves nothing ahead, as in a browser.
+      if (!this.goingBack && !this.goingForward) this.ahead = [];
       this.goingBack = false;
+      this.goingForward = false;
       this.here = now;
     }
     // Sections made before colors were stored took theirs from their place in the list, so moving
