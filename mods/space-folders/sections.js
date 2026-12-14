@@ -43,6 +43,12 @@ export function setSection(space, tab, section) {
   save(space, { list: d.list, of: { ...d.of, [tab]: section } });
 }
 
+// Several tabs at once: pairs of [tab, section or null].
+export function assignSections(space, pairs) {
+  const d = sectionsOf(space);
+  save(space, { list: d.list, of: { ...d.of, ...Object.fromEntries(pairs) } });
+}
+
 export function newSection(space, name, tab = null) {
   const d = sectionsOf(space), id = `sec${Date.now().toString(36)}`;
   save(space, { list: [...d.list, { id, name }], of: tab ? { ...d.of, [tab]: id } : d.of });
@@ -101,12 +107,6 @@ function normalize(w) {
   }
 }
 
-// A sidebar tab's right-click: sections to move it to, a new one, and Herdr's own tab menu.
-export function openTabMenu(space, tab) {
-  const n = sectionsOf(space).list.length;
-  openOverlay({ mod: MOD, kind: "popup", width: 220, height: Math.min(420, 31 * (n + 4) + 30), props: { sectionTabMenu: { space, tab } } });
-}
-
 export function openSectionMenu(space, section) {
   openOverlay({ mod: MOD, kind: "popup", width: 200, height: 4 * 31 + 20, props: { sectionMenu: { space, section } } });
 }
@@ -119,24 +119,6 @@ const rows = (t, items, close) => items.map((item, i) => {
     .child(div().flex_1().truncate().child(item.label));
   return item.separated ? v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row) : row;
 });
-
-export class SectionTabMenu {
-  constructor(options, cx) { this.options = options; this.focus = cx.focus_handle(); this.focus.focus(); }
-  close() { closeOverlay(this.options.overlay); }
-  render(t) {
-    const { space, tab } = this.options.sectionTabMenu, here = sectionIdOf(space, tab);
-    const items = [
-      ...sectionsOf(space).list.map(x => ({ label: x.name, icon: x.id === here ? "check" : "layers", disabled: x.id === here, action: () => setSection(space, tab, x.id) })),
-      ...(here ? [{ label: "섹션에서 빼기", icon: "x", action: () => setSection(space, tab, null) }] : []),
-      { label: "새 섹션으로…", icon: "plus", separated: sectionsOf(space).list.length > 0, action: () => openSectionEdit(space, null, tab) },
-      { label: "탭 메뉴…", icon: "settings", separated: true, action: () => openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: tab, space } } }) },
-    ];
-    return v_flex().id("section-tab-menu").track_focus(this.focus).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
-      .on_key_down((e, cx) => { if (e.key === "escape") { this.close(); cx.stop_propagation(); } })
-      .child(div().px(8).py(4).text_size(11).text_color(t.dim).child("섹션으로 옮기기"))
-      .children(rows(t, items, () => this.close()));
-  }
-}
 
 export class SectionMenu {
   constructor(options, cx) { this.options = options; this.focus = cx.focus_handle(); this.focus.focus(); }

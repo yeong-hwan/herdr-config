@@ -5,7 +5,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { Reopen, askClose } from "./reopen.js";
-import { SectionKeeper, SectionTabMenu, SectionMenu, SectionEdit } from "./sections.js";
+import { SectionKeeper, SectionMenu, SectionEdit, openSectionEdit } from "./sections.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 import { FolderMenu, FolderEdit } from "./folder-views.js";
 import { folders, folderOf, newFolder, newSpaceIn, agentShown, filterMachine } from "./folders.js";
@@ -19,7 +19,6 @@ export default class SheetSide extends View {
     if (options?.edit) { this.menu = new FolderEdit(options, cx); return; }
     if (options?.filterMenu) { this.menu = new MachineFilter(options, cx); return; }
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
-    if (options?.sectionTabMenu) { this.menu = new SectionTabMenu(options, cx); return; }
     if (options?.sectionMenu) { this.menu = new SectionMenu(options, cx); return; }
     if (options?.sectionEdit) { this.menu = new SectionEdit(options, cx); return; }
     this.part = options?.part ?? "spaces";
@@ -171,9 +170,10 @@ export default class SheetSide extends View {
         if (e.pressed_button !== "left") {
           this.cancelSpaceDrag(cx);
           if (this.spaces.tabDrag && !this.spaces.tabDrag.settle) { this.spaces.tabDrag = null; cx.notify(); }
-        } else this.spaces.dragTab(e, cx);
+          if (this.spaces.secDrag && !this.spaces.secDrag.settle) { this.spaces.secDrag = null; cx.notify(); }
+        } else { this.spaces.dragTab(e, cx); this.spaces.dragSection(e, cx); }
       })
-      .on_window_mouse_up("left", (_e, cx) => this.spaces.dropTab(cx))
+      .on_window_mouse_up("left", (_e, cx) => { this.spaces.dropTab(cx); this.spaces.dropSection(cx); })
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
       .child(this.heading(t, narrow ? "" : this.spacesTitle(t)).mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
@@ -182,6 +182,11 @@ export default class SheetSide extends View {
           // Filtered to a machine, a new folder and a new space go there: its header, with its own
           // buttons, isn't shown.
           .when(!narrow, el => el.child(this.button(t, "sheet-new-folder", "folder-plus", "New folder", () => newFolder(filterMachine() ?? null))))
+          // A new, empty section in the shown space: drag tabs or its line to fill it.
+          .when(!narrow, el => el.child(this.button(t, "sheet-new-section", "layers", "New section", () => {
+            const w = spaces().find(x => x.active);
+            if (w) openSectionEdit(w.id, null);
+          })))
           .child(this.button(t, "sheet-new-space", "plus", "New space", () => newSpaceIn(filterMachine(), null)))))
       .child(v_flex().id("sheet-spaces").relative().flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)

@@ -15,7 +15,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions, settings } from "herdr";
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
-import { groups, sectionsOf, sectionIdOf, setSection, openTabMenu, openSectionMenu } from "./sections.js";
+import { groups, sectionsOf, sectionIdOf, setSection, assignSections, openSectionMenu } from "./sections.js";
 import { ROW, MOD, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -196,6 +196,7 @@ export class SpaceList {
     // space's other tabs slide aside; released, it glides into place.
     this.tabDrag = null;
     this.tabGhost = null;
+    this.secDrag = null; // a section heading being dragged: { space, section, startY, dy, moved, key, settle, b, above, below, prev }
     // The space in front at the last look and the folder it showed in, so a space made from there
     // (a key, the palette) can join it (see join).
     this.known = new Set(spaces().map((s) => s.id));
@@ -762,6 +763,28 @@ export class SpaceList {
     cx.notify();
   }
 
+  // A section heading pressed and moved: tabRows snaps its line between tabs.
+  dragSection(e, cx) {
+    const d = this.secDrag;
+    if (!d || d.settle) return;
+    const dy = (e.position.y - d.startY) / settings().zoom;
+    if (!d.moved && Math.abs(dy) < 4) return;
+    d.moved = true;
+    d.dy = dy;
+    cx.notify();
+  }
+
+  // Released: the tabs above the line go to the section before it, those below to this one.
+  dropSection(cx) {
+    const d = this.secDrag;
+    if (!d || d.settle) return;
+    if (!d.moved || !d.below) { this.secDrag = null; return; }
+    d.settle = true;
+    assignSections(d.space, [...d.above.map(id => [id, d.prev]), ...d.below.map(id => [id, d.section])]);
+    cx.timer.after(250, cx => { if (this.secDrag === d) { this.secDrag = null; cx.notify(); } });
+    cx.notify();
+  }
+
   // Released: it glides into its place, into its section, then the list's new order takes over.
   dropTab(cx) {
     const d = this.tabDrag;
@@ -863,12 +886,44 @@ export class SpaceList {
       const preview = layout(placed);
       offset = k => (preview.get(k) ?? 0) - (natural.get(k) ?? 0);
     }
-    const slid = (el, k) => d ? el.relative().top(offset(k)).transition("top", slide) : el;
-    const head = (x) => slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left).pr(8).gap(7).items_center()
-      .text_size(10.5).font_medium().text_color(t.dim)
-      .on_mouse_down("right", () => openSectionMenu(w.id, x.id))
-      .child(div().flex_none().max_w(160).truncate().child(x.name))
-      .child(div().flex_1().h(1).bg(t.border)), `h:${x.id}`);
+    // A section's heading dragged: the line between two sections moves between tabs, and the tabs
+    // it passes change sides. The order stays; the heading snaps between tabs as it goes.
+    const sd = !d && this.secDrag?.space === w.id && this.secDrag.key === key && this.secDrag.moved ? this.secDrag : null;
+    if (this.secDrag?.space === w.id && this.secDrag.settle && this.secDrag.key !== key) this.secDrag = null;
+    if (sd) {
+      const order = gs.flatMap(g => g.tabs), gi = gs.findIndex(g => g.section?.id === sd.section);
+      const start = gs.slice(0, gi - 1).reduce((n, g) => n + g.tabs.length, 0);
+      const end = start + gs[gi - 1].tabs.length + gs[gi].tabs.length;
+      const split = b => gs.map((g, k) => k === gi - 1 ? { ...g, tabs: order.slice(start, b) } : k === gi ? { ...g, tabs: order.slice(b, end) } : g);
+      if (!sd.settle) {
+        const want = (natural.get(`h:${sd.section}`) ?? 0) + sd.dy;
+        let best = null;
+        for (let b = start; b <= end; b++) {
+          const y = layout(split(b)).get(`h:${sd.section}`);
+          if (!best || Math.abs(y - want) < Math.abs(best.y - want)) best = { b, y };
+        }
+        sd.above = order.slice(start, best.b).map(c => c.id);
+        sd.below = order.slice(best.b, end).map(c => c.id);
+        sd.prev = gs[gi - 1].section?.id ?? null;
+        sd.b = best.b;
+      }
+      const preview = layout(split(sd.b));
+      offset = k => (preview.get(k) ?? 0) - (natural.get(k) ?? 0);
+    }
+    const slid = (el, k) => d || sd ? el.relative().top(offset(k)).transition("top", slide) : el;
+    // A heading: its name and a thin line. Drag it up or down to move the line; right-click for its menu.
+    const head = (x) => {
+      const held = this.secDrag?.space === w.id && this.secDrag.section === x.id && this.secDrag.moved;
+      return slid(h_flex().id(`section-${x.id}`).h(HH).flex_none().pl(left).pr(8).gap(7).items_center().rounded(5)
+        .text_size(10.5).font_medium().text_color(held ? t.accent : t.dim).cursor_row_resize()
+        .hover(s => s.text_color(t.muted))
+        .on_mouse_down("left", e => {
+          this.secDrag = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };
+        })
+        .on_mouse_down("right", () => openSectionMenu(w.id, x.id))
+        .child(div().flex_none().max_w(160).truncate().child(x.name))
+        .child(div().flex_1().h(held ? 2 : 1).bg(held ? t.accent : t.border)), `h:${x.id}`);
+    };
     const row = (c, ghost) => {
       const lead = ps.find(p => p.tab === c.id && p.program?.agent) ?? ps.find(p => p.tab === c.id);
       const program = lead?.program, on = w.active && c.active;
@@ -885,7 +940,7 @@ export class SpaceList {
           if (!w.active) run("space.select", { id: w.id });
           if (!c.active || !w.active) run("tab.select", { id: c.id });
         })
-        .on_mouse_down("right", () => openTabMenu(w.id, c.id))
+        .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: w.id } } }))
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(on ? 1 : stale ? 0.3 : 0.6)
           // In a colored folder, a one-color icon in the folder's color (Claude's, in yellow).
           .child(color && program.icon.endsWith(".svg") ? svg(program.icon).size(13).text_color(markFill(t, color))

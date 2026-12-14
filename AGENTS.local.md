@@ -16,3 +16,4 @@
 - 2026-12-14: ~/.claude.json projects["/Users/ably"].hasTrustDialogAccepted=true (홈에서 ccv 띄울 때 폴더 신뢰 질문 안 나오게).
 - 2026-12-14: Cmd+W와 상단 탭 X 버튼 = space-folders.close → 기본 confirm 다이얼로그로 확인 후 tab.close(confirmed). 함수 askClose는 mods/space-folders/reopen.js.
 - 2026-12-14: 탭 섹션(mods/space-folders/sections.js). shared "tab-sections"[spaceId] = {list:[{id,name}], of:{tabId: sectionId}}. 섹션 없는 탭이 맨 앞(제목 없음), 그 뒤 섹션 순서. SectionKeeper.keep()이 렌더마다 Herdr 실제 탭 순서를 섹션별로 이어지게 tab.move로 맞추고, 새 탭은 직전에 보던 탭의 섹션에 넣음. 사이드바: 섹션 제목+얇은 선, 탭 우클릭=섹션 메뉴(옮기기/빼기/새 섹션/탭 메뉴), 제목 우클릭=이름 바꾸기·위/아래·삭제, 드래그로 섹션 넘나들기. 상단 탭(sheet-tabs): 섹션 첫 탭 앞에 세로선+섹션명, 드래그로 놓으면 밀어낸 탭의 섹션으로. Cmd+Opt+←→↑↓ 모두 space-folders.tabprev/tabnext(사이드바 순서). 다시 열기도 섹션 복원.
+- 2026-12-14: 섹션 수정. 탭 우클릭은 원래 Herdr 메뉴로 복구(섹션 메뉴 제거). 새 섹션 = Spaces 제목줄의 layers 아이콘 버튼(빈 섹션 생성). 섹션 제목(구분선)을 위아래로 끌면 탭 사이로 경계가 스냅되며 이동, 지나간 탭이 위/아래 섹션으로 나뉨(탭 순서 불변, spaces.js secDrag·dragSection·dropSection, sections.js assignSections).
