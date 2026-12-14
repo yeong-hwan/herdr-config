@@ -1,0 +1,97 @@
+// Cmd+Shift+T (keys.json: "space-folders.reopen"): reopens the tab closed last, as a new tab in
+// the same space, place, name and folder, running `ccv` (the person's Claude alias) and resuming
+// the Claude session that tab had. Closing a tab ends its terminals, so this brings back the
+// conversation, not the screen.
+//
+// Every few seconds it notes, for each tab on this computer, where it is and which Claude session
+// its terminal runs (hc gives the terminal's foreground pid; Claude writes the session of each pid
+// to ~/.claude/sessions/<pid>.json). A noted tab no longer listed was closed.
+import { spaces, panes, hc, readTextFile, home, run } from "herdr";
+
+const EVERY = 5000;
+const KEEP = 20; // closed tabs remembered, newest last
+
+export class Reopen {
+  constructor(cx) {
+    this.known = new Map(); // tab id -> { space, index, name, cwd, session }
+    this.closed = [];
+    this.timer = cx.timer;
+    this.note();
+    cx.timer.every(EVERY, () => this.note());
+  }
+
+  // Tabs that were noted and aren't listed any more go on the closed stack.
+  collect() {
+    const live = new Set(spaces().filter(w => !w.machine).flatMap(w => (w.tabs ?? []).map(c => c.id)));
+    for (const [id, tab] of this.known) {
+      if (live.has(id)) continue;
+      this.known.delete(id);
+      this.closed.push(tab);
+    }
+    if (this.closed.length > KEEP) this.closed.splice(0, this.closed.length - KEEP);
+  }
+
+  async note() {
+    if (this.noting) return;
+    this.noting = true;
+    try {
+      this.collect();
+      const ps = panes();
+      for (const w of spaces()) {
+        if (w.machine) continue;
+        for (const [index, c] of (w.tabs ?? []).entries()) {
+          const mine = ps.filter(p => p.tab === c.id && p.terminal);
+          const lead = mine.find(p => p.program?.agent) ?? mine[0];
+          const was = this.known.get(c.id);
+          this.known.set(c.id, {
+            space: w.id, index, name: c.named ? c.name : null,
+            cwd: lead?.cwd ?? was?.cwd ?? w.folder ?? null,
+            session: lead?.app === "claude-code" ? (await sessionOf(lead.terminal)) ?? was?.session ?? null : null,
+          });
+        }
+      }
+    } catch { /* hc or a file read failed: try again next time */ }
+    this.noting = false;
+  }
+
+  reopen() {
+    this.collect();
+    const tab = this.closed.pop();
+    if (!tab) return;
+    const space = spaces().find(w => w.id === tab.space)?.id ?? spaces().find(w => w.active)?.id;
+    const before = new Set(spaces().flatMap(w => (w.tabs ?? []).map(c => c.id)));
+    const ccv = tab.session ? `ccv --resume ${tab.session}` : "ccv";
+    run("tab.new", {
+      ...(space ? { space } : {}),
+      ...(tab.name ? { name: tab.name } : {}),
+      ...(tab.cwd ? { folder: tab.cwd } : {}),
+      // An interactive zsh, so the alias is there (the launcher doesn't expand aliases).
+      argv: ["/bin/zsh", "-ic", ccv],
+    });
+    // Once it's listed: put it back where it was, and show it.
+    let tries = 0;
+    const place = () => {
+      const made = spaces().find(w => w.id === space)?.tabs?.find(c => !before.has(c.id));
+      if (made) {
+        run("tab.move", { id: made.id, index: tab.index + 1 });
+        if (!spaces().find(w => w.id === space)?.active) run("space.select", { id: space });
+        run("tab.select", { id: made.id });
+      } else if (++tries < 20) this.timer.after(100, place);
+    };
+    this.timer.after(100, place);
+  }
+}
+
+// The Claude session a terminal's foreground Claude runs, or null.
+async function sessionOf(terminal) {
+  const r = await hc(["get", terminal, "--json"]);
+  if (r.code !== 0) return null;
+  const fg = JSON.parse(r.stdout)?.foreground;
+  if (!fg?.pid) return null;
+  const text = await readTextFile(`${home()}/.claude/sessions/${fg.pid}.json`);
+  const id = text ? JSON.parse(text)?.sessionId : null;
+  if (id) return id;
+  // Not written (yet): the --resume it was started with, if any.
+  const at = (fg.argv ?? []).indexOf("--resume");
+  return at >= 0 ? fg.argv[at + 1] ?? null : null;
+}
