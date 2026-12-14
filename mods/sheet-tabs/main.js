@@ -387,9 +387,12 @@ export default class Tabs extends View {
       const open = Boolean(group) && !folded(c);
       const ends = open && (i === shown.length - 1 || secOf(shown[i + 1]) !== secOf(c));
       const ground = open && /^#[0-9a-f]{6}$/i.test(group) ? group + "26" : null; // its color at 15%
-      const divider = h_flex().h_full().flex_none().items_center().pl(i === 0 ? 2 : 10).pr(6)
+      // Inside a section's ground every edge is 4px: ground to label, label to tab, tab to tab, last tab
+      // to ground, and top and bottom. The space before a section (gap) stays outside its ground.
+      const gap = i === 0 ? 2 : 8;
+      const divider = h_flex().h_full().flex_none().items_center().pl(gap + 4).pr(2)
         .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.dividers.get(c.id) !== v) { this.dividers.set(c.id, v); cx.notify(); } })
-        .child(h_flex().id(`section-label-${c.id}`).h(18).px(7).rounded(5).items_center().bg(group ?? t.border).text_color(t.background)
+        .child(h_flex().id(`section-label-${c.id}`).h(TAB_HEIGHT - 14).px(8).rounded(6).items_center().bg(group ?? t.border).text_color(t.background)
           .cursor_grab().when(lifted, el => el.shadow_lg())
           .on_mouse_down("left", (e, cx) => {
             cx.stop_propagation();
@@ -402,7 +405,7 @@ export default class Tabs extends View {
           .when(folded(c), el => el.child(div().flex_none().opacity(0.75).child(String(shown.filter(x => secOf(x) === secOf(c)).length)))));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_center().flex_none().child(tab);
       // Each tab is a rounded box, centered in the bar; the shown one is filled with the sheet's color.
-      const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().px(2)
+      const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().pl(2).pr(ends ? 4 : 2)
         .when(Boolean(drag) && drag.id === c.id, el => el.opacity(0))
         .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } })
         .opacity(folded(c) ? 0 : 1).transition("opacity", 160)
@@ -417,14 +420,14 @@ export default class Tabs extends View {
           if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
           this.measure(cx);
         })
+        // The open section's ground (drawn first, under the rest): a rounded band around its label and
+        // tabs, 3px in from the bar's top and bottom, wrapping the shown tab on every side.
+        .when(Boolean(ground), el => el.child(div().absolute().top(3).bottom(3).left(starts ? gap : 0).right(0).bg(ground)
+          .when(Boolean(starts), el => el.rounded_l(9)).when(ends, el => el.rounded_r(9))))
         .when(Boolean(starts), el => el.child(divider))
         .child(slot)
         // Folding and opening slide: the tab's width goes to its label's (or nothing) and back.
-        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", { duration: 200, easing: "ease-out" }))
-        // The open section's ground: a rounded band around its label and tabs, 3px in from the bar's
-        // top and bottom (so its middle stays the bar's), wrapping the shown tab on every side.
-        .when(Boolean(ground), el => el.h(TAB_HEIGHT - 6).mb(3).bg(ground)
-          .when(Boolean(starts), el => el.rounded_l(9)).when(ends, el => el.rounded_r(9)));
+        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", { duration: 200, easing: "ease-out" }));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
