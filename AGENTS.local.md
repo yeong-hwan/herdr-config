@@ -23,3 +23,4 @@
 - 2026-12-14: 상단 탭 섹션 이름표를 끌면 섹션 통째 이동(sheet-tabs secDrag, 놓으면 tab-sections list 순서 변경 → space-folders SectionKeeper가 탭 순서 정렬). 활성 탭은 밑줄 대신 위쪽에 섹션 색 2px 선. 색 없는 옛 섹션은 SectionKeeper.keep()이 현재 색을 한 번 저장(순서 바꾸면 색이 바뀌던 버그 수정).
 - 2026-12-14: 사이드바 섹션 = 카드 하나(제목+탭, 옅은 배경 tint(foreground,0.035), rounded 8, 위 GAP 4·아래 PB 3 — tabRows layout()과 드래그 위치 계산에 같이 반영). 탭 왼쪽 색 띠는 섹션당 하나(2px), 섹션명은 띠보다 약 1px 왼쪽, 손잡이는 마우스 올릴 때만.
 - 2026-12-14: 상단 탭은 크롬 탭 그룹처럼 활성 섹션만 펼치고 나머지는 색 이름표(+탭 수)로 접음(sheet-tabs folded). 접힌 이름표 클릭 = space-folders.sectionN. Ctrl+1~9(layout:main-folders) = space-folders.sectionN → 그 섹션에서 마지막에 본 탭(shared section-last-tab, SectionKeeper가 기록), 없으면 첫 탭. 전역 ctrl-N(space.select)을 이 레이아웃에서 덮어씀.
+- 2026-12-14: 상단 탭 펼친 섹션 = 섹션 색 15% 옅은 배경(이름표~마지막 탭, 위 모서리 둥글게), 위/아래 색 선 제거. 접고 펼칠 때 각 탭 wrapper 너비를 width transition 200ms로(slot은 항상 그리고 overflow_hidden + opacity, 너비는 this.inner·this.dividers 측정값).

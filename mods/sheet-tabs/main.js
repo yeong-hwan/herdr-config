@@ -66,6 +66,7 @@ export default class Tabs extends View {
     this.shown = [];
     this.widths = new Map();
     this.inner = new Map(); // each tab's own width, without the section line before it
+    this.dividers = new Map(); // each section label's width, on the tab it comes before
     this.secDrag = null; // a section dragged by its label: { id, startX, dx, moved, key, to, settle }
     this.edges = { left: [], right: [] };
   }
@@ -279,6 +280,13 @@ export default class Tabs extends View {
     // label (click it, or Ctrl+its number, to open it). Tabs in no section always show.
     const openSec = active >= 0 ? secOf(shown[active]) : null;
     const folded = c => secOf(c) !== null && secOf(c) !== openSec;
+    // A tab's width when measured: its label (if its section starts here) plus itself unless folded.
+    const target = (c, i) => {
+      const own = this.inner.get(c.id), lab = this.dividers.get(c.id);
+      const starts = secOf(c) && (i === 0 || secOf(shown[i - 1]) !== secOf(c));
+      if (own === undefined || (starts && lab === undefined)) return null;
+      return (starts ? lab : 0) + (folded(c) ? 0 : own);
+    };
     const numbered = sec.list.filter(x => shown.some(c => secOf(c) === x.id)).map(x => x.id);
     const selected = shown[active]?.id;
     const allPanes = panes();
@@ -365,7 +373,12 @@ export default class Tabs extends View {
       // in that color under its tabs (not under the shown one, which opens into the sheet).
       // Drag the label to move the whole section.
       const lifted = sdrag?.id === secOf(c);
+      // The open section sits on a faint ground of its color, from its label to its last tab.
+      const open = Boolean(group) && !folded(c);
+      const ends = open && (i === shown.length - 1 || secOf(shown[i + 1]) !== secOf(c));
+      const ground = open && /^#[0-9a-f]{6}$/i.test(group) ? group + "26" : null; // its color at 15%
       const divider = h_flex().h(TAB_HEIGHT).flex_none().items_center().pl(i === 0 ? 2 : 10).pr(6)
+        .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.dividers.get(c.id) !== v) { this.dividers.set(c.id, v); cx.notify(); } })
         .child(h_flex().id(`section-label-${c.id}`).h(18).px(7).rounded(5).items_center().bg(group ?? t.border).text_color(t.background)
           .cursor_grab().when(lifted, el => el.shadow_lg())
           .on_mouse_down("left", (e, cx) => {
@@ -383,13 +396,11 @@ export default class Tabs extends View {
       const slot = h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(Boolean(drag) && drag.id === c.id, el => el.opacity(0))
         .when(c.active && !compact, el => el.px(9))
-        .on_size_change((size) => { this.inner.set(c.id, size.width / settings().zoom); })
+        .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } })
+        .opacity(folded(c) ? 0 : 1).transition("opacity", 160)
         .child(tab)
         .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)))
-        // The shown tab can't carry the line under it (it opens into the sheet): its section's color runs along its top.
-        .when(c.active && Boolean(group), el => el.child(div().absolute().top(0).h(2).rounded(1).bg(group)
-          .left(compact ? 6 : 15).right(compact ? 6 : 15)));
+        .when(c.active && !compact, el => el.child(foot("right").right(0)));
       // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
       return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(Boolean(drag), el => el.left(shift(i)).transition("left", slide))
@@ -401,8 +412,10 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .when(Boolean(starts), el => el.child(divider))
-        .when(!folded(c), el => el.child(slot))
-        .when(Boolean(group) && !c.active && !folded(c), el => el.child(div().absolute().left(0).right(0).bottom(0).h(2).bg(group)));
+        .child(slot)
+        // Folding and opening slide: the tab's width goes to its label's (or nothing) and back.
+        .when(target(c, i) !== null, el => el.w(target(c, i)).overflow_hidden().transition("width", { duration: 200, easing: "ease-out" }))
+        .when(Boolean(ground), el => el.bg(ground).when(Boolean(starts), el => el.rounded_tl(8)).when(ends, el => el.rounded_tr(8)));
     };
     this.shown = shown;
     const ids = new Set(shown.map(tab => tab.id));
