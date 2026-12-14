@@ -484,7 +484,7 @@ export default class Tabs extends View {
       .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
         .bg(t.raised).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
         .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
-        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "sheet-tabs", kind: "popup", width: 220,
+        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "sheet-tabs-edited", kind: "popup", width: 220,
           height: Math.min(310, hidden.length * 31 + 10), props: { hidden } }))
         .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
     const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();

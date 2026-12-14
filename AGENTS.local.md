@@ -49,3 +49,4 @@
 - 2026-12-14: 알림 모드 quiet-toast(shipped toast 복사본, layout root "toast": "quiet-toast"): level success + action 있는 알림(에이전트 완료)은 바로 닫음. 나머지(입력 필요 등)는 그대로. 완료 소리는 settings sounds 그대로.
 - 2026-12-14: 착지 후보에 '제자리'(k=from)를 같은 x의 '다음 탭 앞'보다 먼저 둠: 제자리에 놓으면 아무것도 안 움직임(이전엔 tab.move 무변화 + 갭 되돌림이 즉시라 옆 탭이 스윽 이동).
 - 2026-12-14: 상단 활성 탭 배경을 흰 반투명(foreground+1f)에서 불투명 #1a181b(사이드바 배경색) + shadow_sm 으로. 검은 반투명(#00000059)도 시도했음.
+- 2026-12-15: Herdr가 시작할 때 직접 고친 기본 모드 mods/sheet-tabs를 mods/sheet-tabs-edited로 옮기고 원본을 복원함. 내 레이아웃(main-folders, my-main)의 상단 탭 mod를 sheet-tabs-edited로 바꿈(main.js 487행 overlay 이름도). mods/sheet-tabs는 .gitignore. 상단 탭 수정은 이제 mods/sheet-tabs-edited에서.
