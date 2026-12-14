@@ -971,7 +971,6 @@ export class SpaceList {
             this.secMove = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };
           })
           .child(svg("mods/space-folders/grip.svg").size(12)))
-        .child(div().size(9).flex_none().rounded(5).bg(ink))
         .on_mouse_down("left", e => {
           this.secDrag = { space: w.id, section: x.id, startY: e.position.y, dy: 0, moved: false, key, settle: false };
         })
