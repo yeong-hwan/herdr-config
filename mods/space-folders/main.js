@@ -36,6 +36,13 @@ export default class SheetSide extends View {
           if (c === "next" || c === "prev") this.spaces.step(c === "next" ? 1 : -1);
           else if (c === "reopen") this.reopen.reopen();
           else if (c === "back") this.sections?.back();
+          // Cmd+J: the next agent waiting on you (needs input first, then finished), round and round.
+          else if (c === "waiting") {
+            const rank = a => a.status === "blocked" ? 0 : 1;
+            const want = agents().filter(a => a.status === "blocked" || a.status === "done").sort((a, b) => rank(a) - rank(b));
+            const i = want.findIndex(a => a.focused);
+            if (want.length) run("pane.focus", { pane: want[(i + 1) % want.length].pane });
+          }
           else if (c === "forward") this.sections?.forward();
           // Cmd+n: the shown space's n-th tab; a number with no tab does nothing (no error toast).
           else if (/^tab\d$/.test(c)) { const tb = spaces().find(x => x.active)?.tabs?.[Number(c.slice(3)) - 1]; if (tb) run("tab.select", { id: tb.id }); }

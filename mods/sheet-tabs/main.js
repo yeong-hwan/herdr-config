@@ -404,7 +404,11 @@ export default class Tabs extends View {
           .text_size(10.5).font_semibold().max_w(150).gap(5)
           .child(div().truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? ""))
           // Folded, it says how many tabs it holds.
-          .when(folded(c), el => el.child(div().flex_none().opacity(0.75).child(String(shown.filter(x => secOf(x) === secOf(c)).length)))));
+          .when(folded(c), el => el.child(div().flex_none().opacity(0.75).child(String(shown.filter(x => secOf(x) === secOf(c)).length))))
+          // A folded section with a tab waiting on you: a dot in that status's color (needs input wins).
+          .when(folded(c), el => { const st = shown.filter(x => secOf(x) === secOf(c)).map(x => x.status);
+            const s = st.includes("blocked") ? "blocked" : st.includes("done") ? "done" : null;
+            return s ? el.child(div().size(8).rounded(4).flex_none().bg(t[s]).border(1.5).border_color(t.background)) : el; }));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_center().flex_none().child(tab);
       // Each tab is a rounded box, centered in the bar; the shown one is filled with the sheet's color.
       const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().pl(2).pr(ends ? 4 : 2)
