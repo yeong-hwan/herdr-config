@@ -103,6 +103,12 @@ export class SectionKeeper {
 
   keep() {
     const ws = spaces().filter(w => !w.machine);
+    // Sections made before colors were stored took theirs from their place in the list, so moving
+    // one recolored it: store the color each shows now, once, so it stays put.
+    for (const w of ws) {
+      const d = sectionsOf(w.id);
+      if (d.list.some(x => !x.color)) save(w.id, { ...d, list: d.list.map(x => ({ ...x, color: colorOf(d.list, x) })) });
+    }
     if (this.seen) for (const w of ws) {
       const before = this.seen[w.id];
       if (!before) continue;

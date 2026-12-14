@@ -66,6 +66,7 @@ export default class Tabs extends View {
     this.shown = [];
     this.widths = new Map();
     this.inner = new Map(); // each tab's own width, without the section line before it
+    this.secDrag = null; // a section dragged by its label: { id, startX, dx, moved, key, to, settle }
     this.edges = { left: [], right: [] };
   }
 
@@ -245,6 +246,34 @@ export default class Tabs extends View {
       : drag.at > drag.from && k > drag.from && k <= drag.at ? -dw
       : drag.at < drag.from && k >= drag.at && k < drag.from ? dw : 0;
     const slide = { duration: 170, easing: "ease-out" };
+    // A section dragged by its label: it snaps between the other sections (the tabs in none stay
+    // first), the others slide aside. sx(k) is how far tab k moves for that.
+    if (this.secDrag?.settle && this.secDrag.key !== key) this.secDrag = null;
+    const sdrag = !drag && this.secDrag?.moved && this.secDrag.key === key ? this.secDrag : null;
+    const blocks = []; // [section or null, tab indexes], in bar order
+    shown.forEach((c, k) => { const s = secOf(c); if (blocks.at(-1)?.[0] === s && blocks.length) blocks.at(-1)[1].push(k); else blocks.push([s, [k]]); });
+    const width = b => b[1].reduce((n, k) => n + (this.widths.get(shown[k].id) ?? 0), 0);
+    const arrange = (to) => { // bar order with the dragged section placed `to` among the others
+      const loose = blocks.filter(b => b[0] === null), rest = blocks.filter(b => b[0] !== null && b[0] !== sdrag.id), mine = blocks.find(b => b[0] === sdrag.id);
+      rest.splice(to, 0, mine);
+      const at = new Map(); let x = 0;
+      for (const b of [...loose, ...rest]) { at.set(b[0], x); x += width(b); }
+      return at;
+    };
+    let sx = () => 0;
+    if (sdrag && blocks.some(b => b[0] === sdrag.id)) {
+      const others = blocks.filter(b => b[0] !== null && b[0] !== sdrag.id).length;
+      if (!sdrag.settle) {
+        const want = xs[blocks.find(b => b[0] === sdrag.id)[1][0]] + sdrag.dx;
+        let best = null;
+        for (let to = 0; to <= others; to++) { const x = arrange(to).get(sdrag.id); if (!best || Math.abs(x - want) < Math.abs(best.x - want)) best = { to, x }; }
+        sdrag.to = best.to;
+      }
+      const at = arrange(sdrag.to), start = new Map();
+      for (const b of blocks) start.set(b[0], xs[b[1][0]]);
+      const blockOf = k => blocks.find(b => b[1].includes(k))[0];
+      sx = k => at.get(blockOf(k)) - start.get(blockOf(k));
+    }
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
     const allPanes = panes();
@@ -329,8 +358,15 @@ export default class Tabs extends View {
       const group = secColor(secOf(c));
       // Like a Chrome tab group: a label in the section's color before its first tab, and a line
       // in that color under its tabs (not under the shown one, which opens into the sheet).
+      // Drag the label to move the whole section.
+      const lifted = sdrag?.id === secOf(c);
       const divider = h_flex().h(TAB_HEIGHT).flex_none().items_center().pl(i === 0 ? 2 : 10).pr(6)
-        .child(h_flex().h(18).px(7).rounded(5).items_center().bg(group ?? t.border).text_color(t.background)
+        .child(h_flex().id(`section-label-${c.id}`).h(18).px(7).rounded(5).items_center().bg(group ?? t.border).text_color(t.background)
+          .cursor_grab().when(lifted, el => el.shadow_lg())
+          .on_mouse_down("left", (e, cx) => {
+            cx.stop_propagation();
+            this.secDrag = { id: secOf(c), startX: e.position.x, dx: 0, moved: false, key, settle: false };
+          })
           .text_size(10.5).font_semibold().max_w(120).child(div().truncate().child(sec.list.find(x => x.id === secOf(c))?.name ?? "")));
       if (ghost) return h_flex().relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(c.active && !compact, el => el.px(9).child(tab).child(foot("left").left(0)).child(foot("right").right(0)))
@@ -341,10 +377,14 @@ export default class Tabs extends View {
         .on_size_change((size) => { this.inner.set(c.id, size.width / settings().zoom); })
         .child(tab)
         .when(c.active && !compact, el => el.child(foot("left").left(0)))
-        .when(c.active && !compact, el => el.child(foot("right").right(0)));
+        .when(c.active && !compact, el => el.child(foot("right").right(0)))
+        // The shown tab can't carry the line under it (it opens into the sheet): its section's color runs along its top.
+        .when(c.active && Boolean(group), el => el.child(div().absolute().top(0).h(2).rounded(1).bg(group)
+          .left(compact ? 6 : 15).right(compact ? 6 : 15)));
       // Dragging: the dragged tab's own place stays empty (its ghost floats), the others slide.
       return h_flex().id(`tab-wrap-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(Boolean(drag), el => el.left(shift(i)).transition("left", slide))
+        .when(Boolean(sdrag), el => el.left(sx(i)).transition("left", slide).when(sdrag.id === secOf(c), el => el.opacity(0.85)))
         // A rename or status dot on this or an earlier tab can push the active one out.
         .on_size_change((size, cx) => {
           this.widths.set(c.id, size.width / settings().zoom);
@@ -396,6 +436,16 @@ export default class Tabs extends View {
         cx.notify();
       })
       .on_window_mouse_move((e, cx) => {
+        const sd = this.secDrag;
+        if (sd && !sd.settle) {
+          if (e.pressed_button !== "left" || sd.key !== key) { this.secDrag = null; cx.notify(); return; }
+          const dx = (e.position.x - sd.startX) / settings().zoom;
+          if (!sd.moved && Math.abs(dx) < 4) return;
+          sd.moved = true;
+          sd.dx = dx;
+          cx.notify();
+          return;
+        }
         const d = this.drag;
         if (!d || d.settle) return;
         if (e.pressed_button !== "left") { this.drag = null; cx.notify(); return; }
@@ -417,6 +467,22 @@ export default class Tabs extends View {
         cx.notify();
       })
       .on_window_mouse_up("left", (_e, cx) => {
+        const sd = this.secDrag;
+        if (sd && !sd.settle) {
+          if (!sd.moved || sd.to === undefined) { this.secDrag = null; return; }
+          sd.settle = true;
+          // Place it among the sections shown here; space-folders then regroups Herdr's tab order.
+          const shownIds = blocks.map(b => b[0]).filter(x => x !== null && x !== sd.id);
+          const list = sec.list.filter(x => x.id !== sd.id), mine = sec.list.find(x => x.id === sd.id);
+          const before = shownIds[sd.to];
+          const at = before ? list.findIndex(x => x.id === before) : list.findIndex(x => x.id === shownIds.at(-1)) + 1;
+          list.splice(at < 0 ? list.length : at, 0, mine);
+          const all = shared("tab-sections") ?? {};
+          setShared("tab-sections", { ...all, [space.id]: { ...sec, list } });
+          cx.timer.after(250, cx => { if (this.secDrag === sd) { this.secDrag = null; cx.notify(); } });
+          cx.notify();
+          return;
+        }
         const d = this.drag;
         if (!d || d.settle) return;
         if (!d.moved) { this.drag = null; return; }
