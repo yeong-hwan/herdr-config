@@ -241,15 +241,29 @@ export default class Tabs extends View {
     // Where each tab starts in the bar, from the widths last measured.
     const xs = []; let total = 0;
     for (const x of shown) { xs.push(total); total += this.widths.get(x.id) ?? 0; }
-    // A tab drag moves only the tab boxes (slots), inside the dragged tab's own section: its label and
-    // ground stay put. sxs[k] is where tab k's box starts (after the label the section's first tab holds).
+    // A tab drag: the dragged tab's box (slot) floats as a ghost and leaves its place, and a gap as wide
+    // opens where it would land, by widening the tab there (labels and grounds stay with their tabs).
+    // Over a folded section, that section opens so it can be dropped in. drag.c is the landing place:
+    // { sec, k, end }: before tab k (after it if end; k = the dragged tab: where it was), at x.
     const inner = k => this.inner.get(shown[k].id) ?? this.widths.get(shown[k].id) ?? 0;
     const sxs = shown.map((x, k) => xs[k] + (this.widths.get(x.id) ?? 0) - inner(k));
     const dw = drag ? inner(drag.from) : 0;
-    // How far a tab box slides to make room for the dragged one at drag.at.
-    const shift = k => !drag || k === drag.from ? 0
-      : drag.at > drag.from && k > drag.from && k <= drag.at ? -dw
-      : drag.at < drag.from && k >= drag.at && k < drag.from ? dw : 0;
+    const labelW = k => secOf(shown[k]) && (k === 0 || secOf(shown[k - 1]) !== secOf(shown[k])) ? this.dividers.get(shown[k].id) ?? 0 : 0;
+    // Every place the dragged tab could land, with the bar laid out with `open` sections open and
+    // without the dragged tab's box.
+    const places = (from, open) => {
+      const out = []; let x = 0;
+      for (let k = 0; k < shown.length;) {
+        const s = secOf(shown[k]); let j = k; while (j < shown.length && secOf(shown[j]) === s) j++;
+        const shows = s === null || open.has(s), rest = [];
+        for (let m = k; m < j; m++) { x += labelW(m); if (m !== from) { rest.push(m); if (shows) { out.push({ sec: s, k: m, end: false, x }); x += inner(m); } } }
+        if (!rest.length) out.push({ sec: s, k: from, end: false, x });
+        else if (shows) out.push({ sec: s, k: rest.at(-1), end: true, x });
+        else out.push({ sec: s, k: rest[0], end: false, x });
+        k = j;
+      }
+      return out;
+    };
     const slide = { duration: 170, easing: "ease-out" };
     // A section dragged by its label: it snaps between the other sections (the tabs in none stay
     // first), the others slide aside. sx(k) is how far tab k moves for that.
@@ -283,13 +297,17 @@ export default class Tabs extends View {
     // Like Chrome's tab groups: the shown tab's section is open, every other section folds to its
     // label (click it, or Ctrl+its number, to open it). Tabs in no section always show.
     const openSec = active >= 0 ? secOf(shown[active]) : null;
-    const folded = c => secOf(c) !== null && secOf(c) !== openSec;
-    // A tab's width when measured: its label (if its section starts here) plus itself unless folded.
+    const landing = drag?.c ?? null;
+    const folded = c => secOf(c) !== null && secOf(c) !== openSec && secOf(c) !== landing?.sec;
+    // A tab's width when measured: its label (if its section starts here) plus itself unless folded;
+    // while dragging, the dragged tab gives up its box and the landing tab takes a gap as wide.
+    const gapAt = i => landing && landing.k === i && landing.k !== drag.from;
     const target = (c, i) => {
       const own = this.inner.get(c.id), lab = this.dividers.get(c.id);
       const starts = secOf(c) && (i === 0 || secOf(shown[i - 1]) !== secOf(c));
       if (own === undefined || (starts && lab === undefined)) return null;
-      return (starts ? lab : 0) + (folded(c) ? 0 : own);
+      const gone = drag && i === drag.from && landing && landing.k !== drag.from;
+      return (starts ? lab : 0) + (folded(c) || gone ? 0 : own) + (gapAt(i) ? dw : 0);
     };
     const numbered = sec.list.filter(x => shown.some(c => secOf(c) === x.id)).map(x => x.id);
     const selected = shown[active]?.id;
@@ -366,7 +384,7 @@ export default class Tabs extends View {
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
           if (e.click_count === 2) return run("tab.rename", { id: c.id });
-          this.drag = { id: c.id, from: i, startX: e.position.x, dx: 0, moved: false, at: i, key, settle: false };
+          this.drag = { id: c.id, from: i, startX: e.position.x, dx: 0, moved: false, x0: sxs[i], c: null, key, settle: false };
         })
         // A release that ends a drag isn't a click: the tab being worked in stays shown.
         .on_click(() => { if (!this.drag?.moved) run("tab.select", { id: c.id }); })
@@ -391,7 +409,9 @@ export default class Tabs extends View {
       const lifted = sdrag?.id === secOf(c);
       // The open section sits on a faint ground of its color, from its label to its last tab.
       const open = Boolean(group) && !folded(c);
-      const ends = open && (i === shown.length - 1 || secOf(shown[i + 1]) !== secOf(c));
+      // (A dragged tab that left its place is skipped: the tab before it then ends its section.)
+      const gone = drag && landing && landing.k !== drag.from ? drag.from : -1, next = i + 1 === gone ? i + 2 : i + 1;
+      const ends = open && (next >= shown.length || secOf(shown[next]) !== secOf(c));
       const ground = open && /^#[0-9a-f]{6}$/i.test(group) ? group + "26" : null; // its color at 15%
       // Inside a section's ground every edge is 4px: ground to label, label to tab, tab to tab, last tab
       // to ground, and top and bottom. The space before a section (gap) stays outside its ground.
@@ -417,7 +437,7 @@ export default class Tabs extends View {
       // Each tab is a rounded box, centered in the bar; the shown one is filled with the sheet's color.
       const slot = h_flex().id(`tab-slot-${c.id}`).relative().h_full().items_center().flex_none().pl(2).pr(ends ? 4 : 2)
         .when(Boolean(drag) && drag.id === c.id, el => el.opacity(0))
-        .when(Boolean(drag), el => el.left(shift(i)).transition("left", slide))
+        .when(Boolean(drag), el => el.left(gapAt(i) && !landing.end ? dw : 0).transition("left", slide))
         .on_size_change((size, cx) => { const v = size.width / settings().zoom; if (this.inner.get(c.id) !== v) { this.inner.set(c.id, v); cx.notify(); } })
         .opacity(folded(c) ? 0 : 1).transition("opacity", 160)
         .child(tab);
@@ -498,20 +518,12 @@ export default class Tabs extends View {
         const dx = (e.position.x - d.startX) / settings().zoom;
         if (!d.moved && Math.abs(dx) < 4) return;
         d.moved = true;
-        // It stays within its own section (moving to another is the sidebar's job).
-        let lo = from, hi = from;
-        while (lo > 0 && secOf(shown[lo - 1]) === secOf(shown[from])) lo--;
-        while (hi < shown.length - 1 && secOf(shown[hi + 1]) === secOf(shown[from])) hi++;
-        const w = inner(from);
-        d.dx = Math.max(sxs[lo] - sxs[from], Math.min(sxs[hi] + inner(hi) - w - sxs[from], dx));
-        // A neighbor steps aside as soon as the dragged tab's leading edge is a little way into it
-        // (half of it, at most 48px), not once their middles cross.
-        const left = sxs[from] + d.dx, right = left + w;
-        const into = k => Math.min(48, inner(k) / 2);
-        let at = from;
-        for (let k = from + 1; k <= hi; k++) if (right > sxs[k] + into(k)) at = k;
-        for (let k = from - 1; k >= lo; k--) if (left < sxs[k] + inner(k) - into(k)) at = k;
-        d.at = at;
+        d.dx = Math.max(-d.x0, Math.min(total - d.x0, dx));
+        // The landing place nearest the ghost's left edge, in the bar as it shows (with the section
+        // being landed in open: one the ghost reaches opens, and the next move can land inside it).
+        const open = new Set([openSec, secOf(shown[from]), d.c?.sec]);
+        const left = d.x0 + d.dx;
+        d.c = places(from, open).reduce((a, b) => Math.abs(b.x - left) < Math.abs(a.x - left) ? b : a);
         cx.notify();
       })
       .on_window_mouse_up("left", (_e, cx) => {
@@ -536,16 +548,17 @@ export default class Tabs extends View {
         if (!d.moved) { this.drag = null; return; }
         // Glide into its place, then hand over to the bar's new order.
         d.settle = true;
-        const w = inner(d.from);
-        d.dx = d.at > d.from ? sxs[d.at] + inner(d.at) - w - sxs[d.from] : d.at < d.from ? sxs[d.at] - sxs[d.from] : 0;
-        if (d.at !== d.from) {
-          // It joins the section of the tab whose place it took.
-          const to = secOf(shown[d.at]);
-          if (to !== secOf(shown[d.from])) {
+        const c = d.c;
+        d.dx = c ? c.x - d.x0 : 0;
+        if (c && c.k !== d.from) {
+          // It joins the section it landed in, at its place there.
+          if (c.sec !== secOf(shown[d.from])) {
             const all = shared("tab-sections") ?? {};
-            setShared("tab-sections", { ...all, [space.id]: { ...sec, of: { ...sec.of, [d.id]: to } } });
+            setShared("tab-sections", { ...all, [space.id]: { ...sec, of: { ...sec.of, [d.id]: c.sec } } });
           }
-          run("tab.move", { id: d.id, index: d.at + 1 });
+          const ids = shown.map(x => x.id).filter(x => x !== d.id);
+          const at = ids.indexOf(shown[c.k].id) + (c.end ? 1 : 0);
+          run("tab.move", { id: d.id, index: at + 1 });
         }
         cx.timer.after(200, cx => { if (this.drag === d) { this.drag = null; cx.notify(); } });
         cx.notify();
@@ -562,7 +575,7 @@ export default class Tabs extends View {
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
           .children(shown.map((c, i) => item(c, i)))
           .when(Boolean(drag), el => el.child(div().absolute().bottom(0)
-            .left(sxs[drag.from] + drag.dx)
+            .left(drag.x0 + drag.dx)
             .transition("left", drag.settle ? slide : 1).child(item(shown[drag.from], drag.from, true)))))
         .when(hiddenLeft.length > 0, el => el.child(fade("left")))
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
