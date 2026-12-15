@@ -49,7 +49,13 @@ export default class SheetSide extends View {
           else if (/^section\d$/.test(c)) goSection(Number(c.slice(7)));
           // Cmd+N: a new section in the shown space; it's made only once it's given a name.
           else if (c === "newsection") { const w = spaces().find(x => x.active); if (w) openSectionEdit(w.id, null); }
-          else if (c === "close") askClose();
+          // Cmd+W, as in iTerm: with the tab split, only the focused pane closes; its last pane asks
+          // to close the tab.
+          else if (c === "close") {
+            const tab = spaces().find(x => x.active)?.tabs?.find(x => x.active);
+            if (tab && panes().filter(x => x.tab === tab.id).length > 1) run("pane.close", {});
+            else askClose();
+          }
           else if (c === "tabnext" || c === "tabprev") this.spaces.stepTab(c === "tabnext" ? 1 : -1);
           else if (c === "machines") cycleFilter(this.spaces.machines.map(m => m.name));
           cx.notify();
