@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, nextCommand, openOverlay, panes, props, run, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, machines, nextCommand, openOverlay, panes, props, run, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
@@ -57,6 +57,14 @@ export default class SheetSide extends View {
             else askClose();
           }
           else if (c === "tabnext" || c === "tabprev") this.spaces.stepTab(c === "tabnext" ? 1 : -1);
+          // Ctrl+`: the next machine (this computer, then added ones by name); its first space, or a new one.
+          else if (c === "nextmachine") {
+            const names = [null, ...machines().map(m => m.name).filter(Boolean).sort()];
+            const here = spaces().find(x => x.active)?.machine ?? null;
+            const to = names[(names.indexOf(here) + 1) % names.length];
+            const sp = spaces().find(x => (x.machine ?? null) === to);
+            if (to !== here) sp ? run("space.select", { id: sp.id }) : run("space.new", { machine: to ?? "" });
+          }
           else if (c === "machines") cycleFilter(this.spaces.machines.map(m => m.name));
           cx.notify();
         }

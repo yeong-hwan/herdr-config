@@ -59,3 +59,4 @@
 - 2026-12-15: 반대로, 값이 바뀌는 그 렌더에 transition을 처음 붙이면 애니메이션 안 됨(섹션 놓을 때 글라이드가 순간이동). 따라가는 ghost는 항상 transition 선언(따라갈 때 70ms ease-out = 부드러움, 놓으면 170ms).
 - 2026-12-15: 사이드바 세션 드래그 — 섹션 색 띠를 블록 하나가 아니라 줄마다 제 조각으로 그림(row의 inBlock = 색). 드래그 중 줄이 미끄러지면 띠도 같이 가고, 숨은(끌리는) 줄의 조각은 같이 숨고, ghost는 착지할 섹션 색 띠를 달고 다님. 전에는 띠가 원래 블록에 남아 있다가 놓는 순간 튀었음.
 - 2026-12-15: Cmd+W(space-folders.close)를 iTerm처럼 — 활성 탭의 pane이 2개 이상이면 포커스된 pane만 닫고(pane.close), 하나 남았을 때만 탭 닫기 확인 창(askClose).
+- 2026-12-16: Ctrl+` = space-folders.nextmachine: 이 컴퓨터 → 추가한 머신(이름순) 순환, 그 머신 첫 스페이스로(없으면 space.new). 홈서버는 hc machine add homeserver.
