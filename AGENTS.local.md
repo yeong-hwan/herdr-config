@@ -65,4 +65,4 @@
 - 2026-12-17: Agents 줄에서 머신 이름 표시 제거(agents.js, 툴팁에는 남김).
 - 2026-12-18: settings copy_on_select false: 드래그만으로 클립보드 복사 안 함(Cmd+C로 복사).
 - 2026-12-18: personal 레포 공개 전 히스토리 재작성: 작성자 이메일을 GitHub noreply로, 홈서버 IP 제거(filter-branch, 두 원격 강제 푸시). 레포 로컬 user.email도 noreply.
-- 2026-12-18: README.md(영문 기본) + README.ko.md(국문) 추가: 기능, 단축키, 구성, 에이전트에게 맡기는 설치 프롬프트, space-folders 출처(MIT).
+- 2026-12-18: README.md(영문 기본) + README.ko.md(국문) 추가: 기능, 단축키, 구성, 에이전트에게 맡기는 설치 프롬프트, space-folders 출처(MIT). 이후 순서 재구성: 설치(에이전트 프롬프트, 수동은 접기) → 단축키 → 기능 → 쓰기 전에 → 출처, 저장소 구성 표 제거.
