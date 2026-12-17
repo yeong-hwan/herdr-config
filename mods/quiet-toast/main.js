@@ -10,7 +10,7 @@ import { props, closeOverlay, run, theme } from "herdr";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
 
-const quiet = p => p.level === "success" && Boolean(p.action?.name);
+const quiet = p => (p.level === "success" && Boolean(p.action?.name)) || /\bfinished\b/i.test(`${p.title ?? ""} ${p.body ?? ""}`);
 
 export default class Toast extends View {
   constructor(...a) {

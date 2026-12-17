@@ -60,3 +60,4 @@
 - 2026-12-15: 사이드바 세션 드래그 — 섹션 색 띠를 블록 하나가 아니라 줄마다 제 조각으로 그림(row의 inBlock = 색). 드래그 중 줄이 미끄러지면 띠도 같이 가고, 숨은(끌리는) 줄의 조각은 같이 숨고, ghost는 착지할 섹션 색 띠를 달고 다님. 전에는 띠가 원래 블록에 남아 있다가 놓는 순간 튀었음.
 - 2026-12-15: Cmd+W(space-folders.close)를 iTerm처럼 — 활성 탭의 pane이 2개 이상이면 포커스된 pane만 닫고(pane.close), 하나 남았을 때만 탭 닫기 확인 창(askClose).
 - 2026-12-16: Ctrl+` = space-folders.nextmachine: 이 컴퓨터 → 추가한 머신(이름순) 순환, 그 머신 첫 스페이스로(없으면 space.new). 홈서버는 hc machine add homeserver. Shift+Tab도 같은 명령(Claude Code 권한 모드 전환 키를 가져감, 사용자 OK).
+- 2026-12-17: quiet-toast가 에이전트 완료 알림을 못 걸러서(level/action 가정이 실제와 다른 듯) 제목·본문에 "finished"가 있으면 숨기는 조건 추가(Herdr 바이너리 문자열 "has finished").
