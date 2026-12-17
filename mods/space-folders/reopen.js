@@ -1,7 +1,9 @@
 // Cmd+Shift+T (keys.json: "space-folders.reopen"): reopens the tab closed last, as a new tab in
 // the same space, place, name and folder, running `ccv` (the person's Claude alias) and resuming
 // the Claude session that tab had. Closing a tab ends its terminals, so this brings back the
-// conversation, not the screen.
+// conversation, not the screen. A split pane closed on its own (Cmd+D made it, Cmd+W closed it)
+// goes on the same stack and comes back as a split on the right of its tab, or as a tab if its
+// tab is gone too.
 //
 // Every few seconds it notes, for each tab on this computer, where it is and which Claude session
 // its terminal runs (hc gives the terminal's foreground pid; Claude writes the session of each pid
@@ -15,6 +17,7 @@ const KEEP = 20; // closed tabs remembered, newest last
 export class Reopen {
   constructor(cx) {
     this.known = new Map(); // tab id -> { space, index, name, cwd, session }
+    this.panes = new Map(); // pane id -> { tab, space, cwd, session }
     this.closed = [];
     this.timer = cx.timer;
     this.note();
@@ -28,6 +31,13 @@ export class Reopen {
       if (live.has(id)) continue;
       this.known.delete(id);
       this.closed.push(tab);
+    }
+    // A pane gone from a tab that's still there was closed by itself; a closed tab covers its panes.
+    const livePanes = new Set(panes().map(p => p.pane));
+    for (const [id, pane] of this.panes) {
+      if (livePanes.has(id)) continue;
+      this.panes.delete(id);
+      if (live.has(pane.tab)) this.closed.push({ ...pane, split: true });
     }
     if (this.closed.length > KEEP) this.closed.splice(0, this.closed.length - KEEP);
   }
@@ -43,11 +53,16 @@ export class Reopen {
         for (const [index, c] of (w.tabs ?? []).entries()) {
           const mine = ps.filter(p => p.tab === c.id && p.terminal);
           const lead = mine.find(p => p.program?.agent) ?? mine[0];
+          for (const p of mine) {
+            const had = this.panes.get(p.pane);
+            this.panes.set(p.pane, { tab: c.id, space: w.id, cwd: p.cwd ?? had?.cwd ?? null,
+              session: p.app === "claude-code" ? (await sessionOf(p.terminal)) ?? had?.session ?? null : null });
+          }
           const was = this.known.get(c.id);
           this.known.set(c.id, {
             space: w.id, index, name: c.named ? c.name : null, section: sectionIdOf(w.id, c.id),
             cwd: lead?.cwd ?? was?.cwd ?? w.folder ?? null,
-            session: lead?.app === "claude-code" ? (await sessionOf(lead.terminal)) ?? was?.session ?? null : null,
+            session: lead?.app === "claude-code" ? this.panes.get(lead.pane)?.session ?? was?.session ?? null : null,
           });
         }
       }
@@ -62,12 +77,20 @@ export class Reopen {
     const space = spaces().find(w => w.id === tab.space)?.id ?? spaces().find(w => w.active)?.id;
     const before = new Set(spaces().flatMap(w => (w.tabs ?? []).map(c => c.id)));
     const ccv = tab.session ? `ccv --resume ${tab.session}` : "ccv";
+    // An interactive zsh, so the alias is there (the launcher doesn't expand aliases).
+    const argv = ["/bin/zsh", "-ic", ccv];
+    const into = tab.split ? panes().find(p => p.tab === tab.tab) : null;
+    if (into) {
+      if (!spaces().find(w => w.id === tab.space)?.active) run("space.select", { id: tab.space });
+      run("tab.select", { id: tab.tab });
+      run("pane.split", { direction: "right", pane: into.pane, argv });
+      return;
+    }
     run("tab.new", {
       ...(space ? { space } : {}),
       ...(tab.name ? { name: tab.name } : {}),
       ...(tab.cwd ? { folder: tab.cwd } : {}),
-      // An interactive zsh, so the alias is there (the launcher doesn't expand aliases).
-      argv: ["/bin/zsh", "-ic", ccv],
+      argv,
     });
     // Once it's listed: put it back where it was, and show it.
     let tries = 0;
@@ -76,7 +99,7 @@ export class Reopen {
       if (made) {
         // Back in its section, if that's still there.
         setSection(space, made.id, sectionsOf(space).list.some(x => x.id === tab.section) ? tab.section : null);
-        run("tab.move", { id: made.id, index: tab.index + 1 });
+        if (tab.index != null) run("tab.move", { id: made.id, index: tab.index + 1 });
         if (!spaces().find(w => w.id === space)?.active) run("space.select", { id: space });
         run("tab.select", { id: made.id });
       } else if (++tries < 20) this.timer.after(100, place);
