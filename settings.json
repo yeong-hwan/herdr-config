@@ -3,6 +3,7 @@
   "sounds": {
     "enabled": true
   },
+  "copy_on_select": false,
   "font_ligatures": false,
   "terminal_rtl": false,
   "terminal_line_height": 1,

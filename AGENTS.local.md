@@ -63,3 +63,4 @@
 - 2026-12-17: quiet-toast가 에이전트 완료 알림을 못 걸러서(level/action 가정이 실제와 다른 듯) 제목·본문에 "finished"가 있으면 숨기는 조건 추가(Herdr 바이너리 문자열 "has finished").
 - 2026-12-17: Cmd+Shift+T 복원 스택에 split 패널 추가(reopen.js panes 맵): 탭은 남고 패널만 닫히면 스택에 쌓고, 복원 시 그 탭 오른쪽 split으로 ccv(--resume 세션) 실행. 탭이 없어졌으면 새 탭으로.
 - 2026-12-17: Agents 줄에서 머신 이름 표시 제거(agents.js, 툴팁에는 남김).
+- 2026-12-18: settings copy_on_select false: 드래그만으로 클립보드 복사 안 함(Cmd+C로 복사).
