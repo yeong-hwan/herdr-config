@@ -51,8 +51,11 @@ export function machineShown(name) {
   return n === f || (shared(HOSTS) ?? {})[n] === f;
 }
 
-// The agents list keeps every machine's agents: one needing you elsewhere still shows.
-export const agentShown = (_a) => true;
+// The agents list keeps every machine's agents, unless its "this machine only" toggle (shared
+// HERE_ONLY, the button by its heading) is on: then only those on the shown space's machine.
+export const HERE_ONLY = "space-folders.agents-here";
+export const agentShown = (a) => !shared(HERE_ONLY) || current() === undefined
+  || (spaces().find((s) => s.id === a.space)?.machine ?? "") === current();
 const FILE = "~/.config/herdr-space-folders.json";
 const key = (machine) => machine ?? "";
 const all = () => shared("space-folders") ?? {};

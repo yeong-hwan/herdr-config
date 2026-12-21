@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, machines, nextCommand, openOverlay, panes, props, run, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, machines, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
@@ -8,7 +8,7 @@ import { Reopen, askClose } from "./reopen.js";
 import { SectionKeeper, SectionMenu, SectionEdit, openSectionEdit, goSection } from "./sections.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 import { FolderMenu, FolderEdit } from "./folder-views.js";
-import { folders, folderOf, agentShown } from "./folders.js";
+import { folders, folderOf, agentShown, HERE_ONLY } from "./folders.js";
 import { MachineFilter, cycleFilter, filterName } from "./machine-filter.js";
 
 export default class SheetSide extends View {
@@ -44,6 +44,7 @@ export default class SheetSide extends View {
             if (want.length) run("pane.focus", { pane: want[(i + 1) % want.length].pane });
           }
           else if (c === "forward") this.sections?.forward();
+          else if (c === "agentshere") setShared(HERE_ONLY, !shared(HERE_ONLY));
           // Cmd+n: the shown space's n-th tab; a number with no tab does nothing (no error toast).
           else if (/^tab\d$/.test(c)) { const tb = spaces().find(x => x.active)?.tabs?.[Number(c.slice(3)) - 1]; if (tb) run("tab.select", { id: tb.id }); }
           else if (/^section\d$/.test(c)) goSection(Number(c.slice(7)));
@@ -233,8 +234,12 @@ export default class SheetSide extends View {
     const sort = this.button(t, "sheet-agent-sort", grouped ? "layers" : "clock",
       `Sort agents: ${grouped ? "Grouped by space" : "Priority"}`,
       () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
+    const here = Boolean(shared(HERE_ONLY));
+    const scope = this.button(t, "sheet-agent-here", "monitor",
+      here ? "Agents: this machine only" : "Agents: every machine", () => setShared(HERE_ONLY, !here))
+      .when(here, el => el.text_color(t.accent));
     return v_flex().size_full().min_h(0).text_size(13)
-      .when(!narrow, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(sort)))
+      .when(!narrow, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6).child(h_flex().gap(2).child(scope).child(sort))))
       .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")
         .child("Agents show up here once they report their status.")))
