@@ -5,7 +5,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { Reopen, askClose } from "./reopen.js";
-import { SectionKeeper, SectionMenu, SectionEdit, openSectionEdit, goSection } from "./sections.js";
+import { SectionKeeper, SectionMenu, SectionEdit, openSectionEdit, goSection, groups } from "./sections.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 import { FolderMenu, FolderEdit } from "./folder-views.js";
 import { folders, folderOf, agentShown, HERE_ONLY } from "./folders.js";
@@ -45,8 +45,14 @@ export default class SheetSide extends View {
           }
           else if (c === "forward") this.sections?.forward();
           else if (c === "agentshere") setShared(HERE_ONLY, !shared(HERE_ONLY));
-          // Cmd+n: the shown space's n-th tab; a number with no tab does nothing (no error toast).
-          else if (/^tab\d$/.test(c)) { const tb = spaces().find(x => x.active)?.tabs?.[Number(c.slice(3)) - 1]; if (tb) run("tab.select", { id: tb.id }); }
+          // Cmd+n: the n-th tab in the shown tab's section (or among the tabs in none); a number with
+          // no tab does nothing (no error toast).
+          else if (/^tab\d$/.test(c)) {
+            const w = spaces().find(x => x.active), cur = w?.tabs?.find(x => x.active);
+            const g = cur && groups(w).find(g => g.tabs.some(x => x.id === cur.id));
+            const tb = g?.tabs[Number(c.slice(3)) - 1];
+            if (tb) run("tab.select", { id: tb.id });
+          }
           else if (/^section\d$/.test(c)) goSection(Number(c.slice(7)));
           // Cmd+N: a new section in the shown space; it's made only once it's given a name.
           else if (c === "newsection") { const w = spaces().find(x => x.active); if (w) openSectionEdit(w.id, null); }
