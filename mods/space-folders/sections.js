@@ -5,7 +5,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { closeOverlay, openOverlay, run, setShared, shared, spaces } from "herdr";
+import { closeOverlay, machines, openOverlay, run, setShared, shared, spaces } from "herdr";
 import { MOD } from "./folders.js";
 import { icon } from "./menus.js";
 
@@ -167,21 +167,32 @@ export class SectionKeeper {
         }) });
       }
     }
-    if (this.seen) for (const w of ws) {
+    // Spaces whose tabs we can see now: this computer's, and those of machines that answer.
+    const up = new Set(machines().filter(m => m.name && m.layout === "ready").map(m => m.name));
+    const live = spaces().filter(w => !w.machine || up.has(w.machine));
+    // A new tab goes at the end of the section of the tab shown before it; from a tab in none (or
+    // none known), at the very bottom: the last section, or the end of a space without sections.
+    if (this.seen) for (const w of live) {
       const before = this.seen[w.id];
       if (!before) continue;
-      const from = this.front[w.id] && sectionIdOf(w.id, this.front[w.id]);
-      for (const c of w.tabs ?? []) if (!before.has(c.id) && from && !sectionIdOf(w.id, c.id)) setSection(w.id, c.id, from);
+      const list = sectionsOf(w.id).list;
+      const from = (this.front[w.id] && sectionIdOf(w.id, this.front[w.id])) || list.at(-1)?.id || null;
+      const tabs = w.tabs ?? [];
+      for (const c of tabs) {
+        if (before.has(c.id) || sectionIdOf(w.id, c.id)) continue;
+        if (from) setSection(w.id, c.id, from);
+        else if (tabs.at(-1)?.id !== c.id) run("tab.move", { id: c.id, index: tabs.length });
+      }
     }
-    this.seen = Object.fromEntries(ws.map(w => [w.id, new Set((w.tabs ?? []).map(c => c.id))]));
-    for (const w of ws) { const on = (w.tabs ?? []).find(c => c.active); if (on) this.front[w.id] = on.id; }
+    this.seen = Object.fromEntries(live.map(w => [w.id, new Set((w.tabs ?? []).map(c => c.id))]));
+    for (const w of live) { const on = (w.tabs ?? []).find(c => c.active); if (on) this.front[w.id] = on.id; }
     // The tab last shown in each section, for Ctrl+number and the top bar's folded labels.
     const last = shared(LAST) ?? {};
     for (const w of ws) {
       const on = (w.tabs ?? []).find(c => c.active), s = on && sectionIdOf(w.id, on.id);
       if (s && last[w.id]?.[s] !== on.id) setShared(LAST, { ...last, [w.id]: { ...last[w.id], [s]: on.id } });
     }
-    for (const w of spaces().filter(x => !x.machine)) normalize(w);
+    for (const w of live) normalize(w);
   }
 }
 
