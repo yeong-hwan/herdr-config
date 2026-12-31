@@ -77,4 +77,4 @@
 - 탭 순서 정리(normalize)는 그 머신의 Herdr 앱이 함. 그 머신에서 앱이 안 떠 있으면 다른 컴퓨터에서 바꾼 섹션대로 탭 순서가 안 바뀜.
 - `sections.json`은 .gitignore (섹션 이름·탭 id).
 - 2026-12-31: Agents 목록: 닿지 않는 머신(machines() layout "unavailable")의 에이전트는 status "offline"으로 맨 아래 Offline 묶음, 회색 줄표(agents.js view). 나이 기록(track)은 원래 상태로 유지.
-- 2026-12-31: 머신 끄기: 머신 메뉴(footer 버튼, 이제 sheet-side가 아니라 space-folders의 SidebarMenu를 엶) 원격 머신 줄 오른쪽 전원 버튼(power.svg)으로 켬/끔, 메뉴는 안 닫힘. 끈 머신은 shared space-folders.machines-off, nextmachine(Shift+Tab, Ctrl+`)이 건너뜀(보고 있는 머신은 자리 유지). 메뉴에서 직접 누르면 들어감.
+- 2026-12-31: 머신 끄기: 머신 메뉴(footer 버튼. layouts/main-folders.json의 sidebar-footer도 sheet-side → space-folders part "foot"로 바꿔야 이 메뉴가 열림) 원격 머신 줄 오른쪽 전원 버튼(power.svg)으로 켬/끔, 메뉴는 안 닫힘. 끈 머신은 shared space-folders.machines-off, nextmachine(Shift+Tab, Ctrl+`)이 건너뜀(보고 있는 머신은 자리 유지). 메뉴에서 직접 누르면 들어감.
