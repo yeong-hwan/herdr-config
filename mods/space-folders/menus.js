@@ -98,7 +98,7 @@ export class SidebarMenu {
     return [
       ...[...next].map(([name, space]) => ({
         label: name ?? "This computer", icon: name ? "server" : "monitor", checked: name === active,
-        ...(name ? { off: machineOff(name), toggle: () => toggleMachineOff(name) } : {}),
+        machine: true, ...(name ? { off: machineOff(name), toggle: () => toggleMachineOff(name) } : {}),
         action: () => {
           close();
           if (space) run("space.select", { id: space.id });
@@ -174,15 +174,17 @@ export class SidebarMenu {
           .child(icon(item.icon, 14).text_color(t.muted))
           .child(div().flex_1().truncate().when(Boolean(item.off), el => el.text_color(t.dim)).child(item.label))
           .when(Boolean(item.hint), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(item.hint)))
-          // In the same 22px cell as the power toggle below, so the two line up.
-          .when(item.checked, el => el.child(h_flex().size(22).flex_none().items_center().justify_center().child(icon("check", 14))))
-          // Turn a machine off for the machine switch, or back on; the menu stays open.
-          .when(Boolean(item.toggle), el => el.child(h_flex().id(`menu-toggle-${i}`).size(22).flex_none().items_center()
-            .justify_center().rounded(5).hover(s => s.bg(t.selected)).cursor_pointer()
-            .tooltip(item.off ? "Off: Shift+Tab skips it. Click to turn on" : "Turn off: Shift+Tab skips it")
-            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-            .on_click((_e, cx) => { cx.stop_propagation(); item.toggle(); cx.notify(); })
-            .child(svg("mods/space-folders/power.svg").size(13).flex_none().text_color(item.off ? t.dim : t.done ?? t.foreground))))
+          .when(item.checked && !item.machine, el => el.child(icon("check", 14)))
+          // A machine: two cells, shown | on, with a thin line between; empty cells keep their place.
+          .when(Boolean(item.machine), el => el.child(h_flex().flex_none().items_center().gap(3)
+            .child(h_flex().size(22).flex_none().items_center().justify_center().when(item.checked, c => c.child(icon("check", 14))))
+            .child(div().w(1).h(14).flex_none().bg(t.border))
+            .child(h_flex().id(`menu-toggle-${i}`).size(22).flex_none().items_center().justify_center().rounded(5)
+              .when(Boolean(item.toggle), c => c.hover(st => st.bg(t.selected)).cursor_pointer()
+                .tooltip(item.off ? "Off: Shift+Tab skips it. Click to turn on" : "Turn off: Shift+Tab skips it")
+                .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+                .on_click((_e, cx) => { cx.stop_propagation(); item.toggle(); cx.notify(); })
+                .child(svg("mods/space-folders/power.svg").size(13).flex_none().text_color(item.off ? t.dim : t.done ?? t.foreground))))))
           .when(color, el => el.child(icon(`chevron-${this.colors ? "down" : "right"}`, 11).text_color(t.dim)));
         if (item.separated) return [v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row)];
         if (!color || !this.colors) return [row];
