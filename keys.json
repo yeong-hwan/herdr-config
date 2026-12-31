@@ -84,6 +84,7 @@
     "cmd-9": "space-folders.tab9",
     "cmd-z": "space-folders.back",
     "cmd-j": "space-folders.waiting",
+    "cmd-i": "space-folders.compose",
     "ctrl-`": "space-folders.nextmachine",
     "shift-tab": "space-folders.nextmachine",
     "cmd-shift-z": "space-folders.forward",

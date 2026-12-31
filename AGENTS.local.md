@@ -79,3 +79,4 @@
 - 2026-12-31: Agents 목록: 닿지 않는 머신(machines() layout "unavailable")의 에이전트는 status "offline"으로 맨 아래 Offline 묶음, 회색 줄표(agents.js view). 나이 기록(track)은 원래 상태로 유지.
 - 2026-12-31: 머신 끄기: 머신 메뉴(footer 버튼. layouts/main-folders.json의 sidebar-footer도 sheet-side → space-folders part "foot"로 바꿔야 이 메뉴가 열림) 원격 머신 줄 오른쪽 전원 버튼(power.svg)으로 켬/끔, 메뉴는 안 닫힘. 끈 머신은 shared space-folders.machines-off, nextmachine(Shift+Tab, Ctrl+`)이 건너뜀(보고 있는 머신은 자리 유지). 메뉴에서 직접 누르면 들어감.
 - 2026-12-31: 새 탭 위치: 직전에 보던 탭의 섹션 끝, 그 탭이 섹션 밖이면 마지막 섹션 끝, 섹션 없는 스페이스면 목록 끝(tab.move). SectionKeeper.keep()의 새 탭 처리와 normalize를 원격 머신 스페이스(layout ready)에도 적용(tab.move가 원격 탭 id도 받음).
+- 2026-12-31: Cmd+I(layout:main-folders) = space-folders.compose → mods/compose 창(kind window, key "compose": 끌어 둔 자리 기억). 열 때 포커스된 터미널을 대상으로 기억, Enter = hc send(붙여넣기+Enter, 한글 확인), Shift+Enter 줄바꿈, Esc 닫기. 원격 머신 터미널은 글자마다 왕복(DERP tok ~120ms)이라 입력이 몰려 보여서 로컬에서 쓰고 한 번에 보냄.

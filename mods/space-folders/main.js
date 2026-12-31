@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, machines, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
+import { agents, checking, focused, keys, layout, machines, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { MOD, machineOff } from "./folders.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
@@ -48,6 +48,12 @@ export default class SheetSide extends View {
           }
           else if (c === "forward") this.sections?.forward();
           else if (c === "agentshere") setShared(HERE_ONLY, !shared(HERE_ONLY));
+          // Cmd+I: write the next message locally and send it whole on Enter (mods/compose), for
+          // terminals on another machine, whose echo lags. It remembers where it was dragged.
+          else if (c === "compose") {
+            const terminal = focused()?.terminal;
+            if (terminal) openOverlay({ mod: "compose", kind: "window", key: "compose", width: 560, props: { terminal } });
+          }
           // Cmd+n: the n-th tab in the shown tab's section (or among the tabs in none); a number with
           // no tab does nothing (no error toast).
           else if (/^tab\d$/.test(c)) {
