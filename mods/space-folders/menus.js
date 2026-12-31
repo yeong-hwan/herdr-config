@@ -174,7 +174,8 @@ export class SidebarMenu {
           .child(icon(item.icon, 14).text_color(t.muted))
           .child(div().flex_1().truncate().when(Boolean(item.off), el => el.text_color(t.dim)).child(item.label))
           .when(Boolean(item.hint), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(item.hint)))
-          .when(item.checked, el => el.child(icon("check", 14)))
+          // In the same 22px cell as the power toggle below, so the two line up.
+          .when(item.checked, el => el.child(h_flex().size(22).flex_none().items_center().justify_center().child(icon("check", 14))))
           // Turn a machine off for the machine switch, or back on; the menu stays open.
           .when(Boolean(item.toggle), el => el.child(h_flex().id(`menu-toggle-${i}`).size(22).flex_none().items_center()
             .justify_center().rounded(5).hover(s => s.bg(t.selected)).cursor_pointer()
