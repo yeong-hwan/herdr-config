@@ -2,6 +2,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
 import { coreMachines, DEFAULT_COLOR, PALETTE, markFill, place } from "./spaces.js";
+import { machineOff, toggleMachineOff } from "./folders.js";
 
 export function formatShortcut(keys, mac) {
   const labels = mac
@@ -97,6 +98,7 @@ export class SidebarMenu {
     return [
       ...[...next].map(([name, space]) => ({
         label: name ?? "This computer", icon: name ? "server" : "monitor", checked: name === active,
+        ...(name ? { off: machineOff(name), toggle: () => toggleMachineOff(name) } : {}),
         action: () => {
           close();
           if (space) run("space.select", { id: space.id });
@@ -170,9 +172,16 @@ export class SidebarMenu {
             cx.notify();
           })
           .child(icon(item.icon, 14).text_color(t.muted))
-          .child(div().flex_1().truncate().child(item.label))
+          .child(div().flex_1().truncate().when(Boolean(item.off), el => el.text_color(t.dim)).child(item.label))
           .when(Boolean(item.hint), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(item.hint)))
           .when(item.checked, el => el.child(icon("check", 14)))
+          // Turn a machine off for the machine switch, or back on; the menu stays open.
+          .when(Boolean(item.toggle), el => el.child(h_flex().id(`menu-toggle-${i}`).size(22).flex_none().items_center()
+            .justify_center().rounded(5).hover(s => s.bg(t.selected)).cursor_pointer()
+            .tooltip(item.off ? "Off: Shift+Tab skips it. Click to turn on" : "Turn off: Shift+Tab skips it")
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+            .on_click((_e, cx) => { cx.stop_propagation(); item.toggle(); cx.notify(); })
+            .child(svg("mods/space-folders/power.svg").size(13).flex_none().text_color(item.off ? t.dim : t.done ?? t.foreground))))
           .when(color, el => el.child(icon(`chevron-${this.colors ? "down" : "right"}`, 11).text_color(t.dim)));
         if (item.separated) return [v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row)];
         if (!color || !this.colors) return [row];

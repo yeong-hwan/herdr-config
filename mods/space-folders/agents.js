@@ -1,12 +1,12 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import * as fs from "fs/promises";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window, layoutOptions, appHome } from "herdr";
+import { agents, machines, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window, layoutOptions, appHome } from "herdr";
 import { ROW, MOD, FILLS, agentShown } from "./folders.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
-const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
+const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle", offline: "Offline" };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
 
 // Keep the same title rules as the shipped Agents list.
@@ -79,6 +79,8 @@ export function mark(t, status, compact = false) {
   if (status === "idle") return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
   // Idle in a space where nothing happened for a day (see the spaces list): a snowflake.
   if (status === "frozen") return slot.child(svg(`mods/${MOD}/snowflake.svg`).size(12).text_color(t.dim).opacity(0.7));
+  // On a machine this computer can't reach now: its last state is stale, so a dim dash.
+  if (status === "offline") return slot.child(div().w(8).h(1.5).rounded(1).bg(t.dim).opacity(0.7));
   return status === "done" ? slot.child(dot.bg(t.done)) : slot;
 }
 
@@ -342,8 +344,11 @@ export class AgentList {
       .reduce((top, next) => urgency(next) > urgency(top) ? next : top, null);
     const now = Date.now();
     this.track(list, now);
+    // Agents on a machine that can't be reached show as offline (ages above keep their last state).
+    const down = new Set(machines().filter(m => m.name && m.layout === "unavailable").map(m => m.name));
+    const view = a => a.address.includes("/") && down.has(a.address.split("/")[0]) ? { ...a, status: "offline" } : a;
     // Every agent's age is kept (track, above), but only those the machine filter leaves are listed.
-    const top = list.filter(a => (rail || a.pinned || !nested.has(a.address)) && agentShown(a)).map(a => ({ agent: a, state: status(a) }));
+    const top = list.filter(a => (rail || a.pinned || !nested.has(a.address)) && agentShown(a)).map(a => view(a)).map(a => ({ agent: a, state: a.status === "offline" ? "offline" : status(a) }));
     const byPriority = !groupedBySpace();
     if (byPriority) top.sort((a, b) => urgency(b.state) - urgency(a.state)
       || this.changed[b.agent.address].at - this.changed[a.agent.address].at

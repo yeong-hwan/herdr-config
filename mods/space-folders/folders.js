@@ -13,6 +13,14 @@ export const URGENT = ["blocked", "done", "working"];
 // The color each space in a colored folder shows, by space id, as the spaces list draws it: the
 // agents list tints those spaces' agents with it.
 export const FILLS = "space-folders.fills";
+// Machines turned off for now in the machine menu (one that can't be reached, say): the machine
+// switch (Shift+Tab, Ctrl+`) skips them. Names, in shared state so it lasts.
+export const MACHINES_OFF = "space-folders.machines-off";
+export const machineOff = name => Boolean(name) && (shared(MACHINES_OFF) ?? []).includes(name);
+export function toggleMachineOff(name) {
+  const off = shared(MACHINES_OFF) ?? [];
+  setShared(MACHINES_OFF, off.includes(name) ? off.filter(n => n !== name) : [...off, name]);
+}
 
 // The machine filter: only one machine's spaces and agents, with the machines under it (its VMs).
 // Shared FILTER is null (or absent) for every machine, "" for this computer, else a machine's

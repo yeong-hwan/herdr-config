@@ -2,6 +2,7 @@ import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, machines, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
+import { MOD, machineOff } from "./folders.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { Reopen, askClose } from "./reopen.js";
@@ -68,8 +69,9 @@ export default class SheetSide extends View {
           else if (c === "tabnext" || c === "tabprev") this.spaces.stepTab(c === "tabnext" ? 1 : -1);
           // Ctrl+`: the next machine (this computer, then added ones by name); its first space, or a new one.
           else if (c === "nextmachine") {
-            const names = [null, ...machines().map(m => m.name).filter(Boolean).sort()];
             const here = spaces().find(x => x.active)?.machine ?? null;
+            // Machines turned off in the machine menu are skipped (the one shown keeps its place).
+            const names = [null, ...machines().map(m => m.name).filter(n => n && (!machineOff(n) || n === here)).sort()];
             const to = names[(names.indexOf(here) + 1) % names.length];
             const sp = spaces().find(x => (x.machine ?? null) === to);
             if (to !== here) sp ? run("space.select", { id: sp.id }) : run("space.new", { machine: to ?? "" });
@@ -141,7 +143,7 @@ export default class SheetSide extends View {
   footer(t, narrow) {
     const machine = spaces().find(s => s.active)?.machine ?? null;
     const label = machine ?? "This computer";
-    const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320,
+    const openMachines = () => openOverlay({ mod: MOD, kind: "popup", width: 240, height: 320,
       props: { menu: "machines" } });
     const settings = this.button(t, "sheet-settings", "settings", "Settings", () => run("app.settings"))
       .relative().when(Boolean(updates().app.ready), el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
