@@ -10,6 +10,7 @@ import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememb
 import { FolderMenu, FolderEdit } from "./folder-views.js";
 import { folders, folderOf, agentShown, HERE_ONLY } from "./folders.js";
 import { MachineFilter, cycleFilter, filterName } from "./machine-filter.js";
+import { syncSections } from "./section-sync.js";
 
 export default class SheetSide extends View {
   init(_props, cx) {
@@ -30,6 +31,7 @@ export default class SheetSide extends View {
       // where Herdr's own space.next goes by its own order, which folders don't change.
       if (persist) this.reopen = new Reopen(cx);
       if (persist) this.sections = new SectionKeeper();
+      if (persist) syncSections(cx);
       if (persist) cx.spawn(async (cx) => {
         for (;;) {
           const c = String(await nextCommand()).split(".").pop();
