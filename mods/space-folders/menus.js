@@ -184,7 +184,10 @@ export class SidebarMenu {
                 .tooltip(item.off ? "Off: Shift+Tab skips it. Click to turn on" : "Turn off: Shift+Tab skips it")
                 .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
                 .on_click((_e, cx) => { cx.stop_propagation(); item.toggle(); cx.notify(); })
-                .child(svg("mods/space-folders/power.svg").size(13).flex_none().text_color(item.off ? t.dim : t.done ?? t.foreground))))))
+                .child(svg("mods/space-folders/power.svg").size(13).flex_none().text_color(item.off ? t.dim : t.done ?? t.foreground)))
+              // This computer is always on: the same mark, faint, and not a button.
+              .when(!item.toggle, c => c.tooltip("This computer is always on")
+                .child(svg("mods/space-folders/power.svg").size(13).flex_none().text_color(t.done ?? t.foreground).opacity(0.4))))))
           .when(color, el => el.child(icon(`chevron-${this.colors ? "down" : "right"}`, 11).text_color(t.dim)));
         if (item.separated) return [v_flex().flex_none().child(div().mx(7).my(4).h(1).bg(t.border)).child(row)];
         if (!color || !this.colors) return [row];
