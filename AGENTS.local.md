@@ -69,3 +69,4 @@
 - 2026-12-21: sync.sh 추가: `./sync.sh "메시지"` 한 번으로 add → 커밋 → personal에서 pull --rebase → 두 원격 push(계정별 gh 토큰). 추가되는 줄에 IP·메일 주소가 있으면 멈춤(personal 공개라서). 메모(AGENTS.local.md)는 따로 적고 실행.
 - 2026-12-21: Agents 머리글에 "이 머신만" 토글(모니터 아이콘, 켜면 강조색): 켜면 지금 보는 스페이스의 머신 에이전트만 표시(folders.js agentShown, shared space-folders.agents-here). 명령 space-folders.agentshere로도 켜고 끔.
 - 2026-12-22: Cmd+숫자는 지금 탭이 속한 섹션 안에서만 n번째 탭(섹션 없는 탭이면 섹션 없는 탭들 안에서). 섹션 이동은 Ctrl+숫자 그대로.
+- 2026-12-31: Agents 줄에 서브에이전트 수(+n, 툴팁에 종류): Claude Code SubagentStart/Stop hook(~/.claude/settings.json → hooks/subagents.sh)이 .subagents/<HC_TERMINAL_ID>/<agent_id> 파일을 만들고 지움, agents.js가 2초마다 읽음. .subagents/는 gitignore. 이 컴퓨터 세션만(원격 머신 세션은 그쪽 디스크라 안 보임). 세션이 서브에이전트 도중 죽으면 파일이 남으니 손으로 지움.

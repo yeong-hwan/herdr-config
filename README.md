@@ -62,6 +62,7 @@ Some parts assume my setup:
 
 - **Reopen** runs `ccv`, my zsh alias for Claude Code. Change it in `mods/space-folders/reopen.js`.
 - **Font** is D2Coding 13 (`settings.json`), and the theme `themes/cmux.json` matches my Ghostty colors.
+- **Subagent counts** (`+2` on an Agents row) need Claude Code to call `hooks/subagents.sh` on `SubagentStart` and `SubagentStop` (in `~/.claude/settings.json`).
 - **Machines** you add with `hc machine add` stay on your computer; none are stored here.
 
 Built against Herdr 0.1.2x. Mods may need updates when Herdr changes. Every change is logged, in Korean, in `AGENTS.local.md`.

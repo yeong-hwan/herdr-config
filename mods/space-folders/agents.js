@@ -115,6 +115,19 @@ export class AgentList {
     }
 
     if (persist) cx.timer.every(30000, cx => { if (window()?.visible && agents().length) cx.notify(); });
+    // Claude Code's subagents run inside its process, so Herdr can't see them: the hook in
+    // hooks/subagents.sh keeps a file per running one under .subagents/<terminal>/ (its type inside).
+    // ponytail: a session killed mid-subagent leaves its files; delete .subagents/<terminal> by hand.
+    this.subs = new Map();
+    cx.timer.every(2000, cx => cx.spawn(async cx => {
+      const dir = `${appHome()}/.subagents`, next = new Map();
+      for (const term of await fs.readdir(dir).catch(() => [])) {
+        const names = await fs.readdir(`${dir}/${term}`).catch(() => []);
+        if (names.length) next.set(term, await Promise.all(names.map(n => fs.readFile(`${dir}/${term}/${n}`, "utf8").catch(() => "agent"))));
+      }
+      const key = m => JSON.stringify([...m].sort());
+      if (key(next) !== key(this.subs)) { this.subs = next; cx.notify(); }
+    }));
   }
 
   restorePins(all) {
@@ -259,7 +272,10 @@ export class AgentList {
         .child(n > 0 ? String(n) : "")
         .when(members.length > 0 && !forced, icon => icon.on_click(toggle)))
       .child(h_flex().flex_1().min_w(0).items_center().gap(5)
-        .child(div().min_w(0).max_w(200).truncate().text_color(a.focused ? t.foreground : t.muted).child(title)))
+        .child(div().min_w(0).max_w(200).truncate().text_color(a.focused ? t.foreground : t.muted).child(title))
+        .when(Boolean(this.subs.get(a.address)), el => { const subs = this.subs.get(a.address);
+          return el.child(div().id(`subs-${a.address}`).flex_none().px(4).rounded(4).text_size(10.5).text_color(t.working)
+            .bg(t.working + "22").tooltip(`Subagents: ${subs.join(", ")}`).child(`+${subs.length}`)); }))
       .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
         .text_size(11.5).text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
         .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()

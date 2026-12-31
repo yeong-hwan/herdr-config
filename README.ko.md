@@ -61,6 +61,7 @@ git clone https://github.com/yeong-hwan/herdr-config ~/.config/herdr-app
 
 - **다시 열기**는 Claude Code를 실행하는 제 zsh 별칭 `ccv`를 씁니다. `mods/space-folders/reopen.js`에서 바꾸세요.
 - **글꼴**은 D2Coding 13(`settings.json`)이고, 테마 `themes/cmux.json`은 제 Ghostty 색과 맞췄습니다.
+- **서브에이전트 수**(Agents 줄의 `+2`)는 Claude Code가 `SubagentStart`, `SubagentStop`에서 `hooks/subagents.sh`를 부르도록 `~/.claude/settings.json`에 hook을 넣어야 보입니다.
 - **머신**은 `hc machine add`로 각자 컴퓨터에 붙이며, 이 저장소에는 머신 정보가 없습니다.
 
 Herdr 0.1.2x 기준입니다. Herdr가 바뀌면 모드도 고쳐야 할 수 있습니다. 바꾼 내용은 모두 `AGENTS.local.md`에 날짜별로 적어 두었습니다.

@@ -21,3 +21,4 @@ layouts/.state/
 
 # Herdr ships this mod and restores it on start; my version is mods/sheet-tabs-edited
 mods/sheet-tabs/
+.subagents/
